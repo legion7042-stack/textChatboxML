@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-11-16
+**Last updated:** 2026-11-25
 
 ## 1. Project Objective
 
@@ -38,10 +38,12 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - [x] Installed and started Windows OpenSSH Server.
 - [x] Confirmed that SSH listens on TCP port 22.
 
+- [x] Verified GitHub read access from ChatGPT and created `progress.md`.
+- [x] Implemented and locally tested `generate_response(message)` with rule-based replies for hello, hi and how are you (verified from screenshots; source push not yet verified).
+
 ### In Progress
 
-- [ ] Connect GitHub to ChatGPT.
-- [ ] Add and maintain `PROGRESS.md`.
+- [ ] Maintain `progress.md`.
 - [ ] Configure secure SSH remote access.
 - [ ] Set up remote development using the new ThinkPad.
 
@@ -91,27 +93,27 @@ PyTorch and the ML development environment have not yet been configured.
 
 ## 6. Next Tasks
 
-1. Connect GitHub to ChatGPT.
-2. Add `PROGRESS.md` to the repository.
-3. Continue Python fundamentals and improve the chatbot.
-4. Configure SSH keys and firewall access after the ThinkPad arrives.
+1. Practise Python-style lists, nested arrays, dictionaries (if supported), and hash-table fundamentals in The Farmer Was Replaced. Implement a list-based hash table if native dictionaries are unavailable or to understand hashing and collision handling.
+2. Commit and push the locally tested rule-based chatbot changes.
+3. Resume Week 2, Lesson 3: store conversation history as a list of role/content dictionaries, pass history into `generate_response`, retrieve the latest user name, and implement `history` and `clear` commands. This task has not been started.
+4. Configure SSH keys and firewall access and test remote development.
 5. Begin foundational machine learning lessons.
 
 ## 7. Latest Session
 
-**Date:** 2026-11-16
+**Date:** 2026-11-25
 
-**Completed:** Selected and purchased the portable development laptop, confirmed GPU server specifications, established Tailscale connectivity, and successfully started OpenSSH Server.
+**Completed:** Locally implemented and tested rule-based chatbot responses and function return values. GitHub progress log is readable.
 
-**Pending:** GitHub integration, progress log commit, SSH security configuration, and remote connection testing.
+**Pending:** Source-code push verification, SSH security configuration and remote connection testing. Hardware setup status has not been reverified.
 
-**Next learning topic:** Python functions, strings, lists, and program structure.
+**Next learning topic:** Data structures practice in The Farmer Was Replaced, followed by Week 2 Lesson 3 (conversation history and context management). The user has explicitly deferred implementation of Lesson 3 until after this practice.
 
 ## 8. Instructions for Future Sessions
 
 At the beginning of a new project session:
 
-1. Read `PROGRESS.md`.
+1. Read `progress.md`.
 2. Inspect the relevant source files and recent Git commits when available.
 3. Identify the latest completed milestone.
 4. Continue from the next unfinished task.
