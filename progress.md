@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-11-25
+**Last updated:** 2026-12-01
 
 ## 1. Project Objective
 
@@ -41,11 +41,16 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - [x] Verified GitHub read access from ChatGPT and created `progress.md`.
 - [x] Implemented and locally tested `generate_response(message)` with rule-based replies for hello, hi and how are you (verified from screenshots; source push not yet verified).
 
+- [x] Set up the ThinkPad development environment and clone the project repository.
+- [x] Establish bidirectional Tailscale connectivity and SSH password authentication.
+- [x] Verify both SSH host key fingerprints.
+- [x] Execute the chatbot remotely on the ThinkPad and query the NVIDIA GPU on the ML server through SSH.
+
 ### In Progress
 
 - [ ] Maintain `progress.md`.
-- [ ] Configure secure SSH remote access.
-- [ ] Set up remote development using the new ThinkPad.
+- [ ] Harden SSH remote access with user keys and restricted access policies.
+- [ ] Complete remote development using VS Code Remote SSH.
 
 ### Not Started
 
@@ -67,8 +72,9 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - RAM: 24GB.
 - OS: Windows 11 Home.
 - Network: Tailscale.
-- Remote access: OpenSSH Server installed and running.
-- Security configuration and remote login testing are pending.
+- Remote access: bidirectional OpenSSH password login verified.
+- Python: 3.13.7; Git: 2.51.0.windows.2.
+- SSH key authentication, unattended access and CUDA computation remain unverified.
 
 ### Portable Development Laptop
 
@@ -78,7 +84,9 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - SSD: 512GB.
 - OS: Windows 11 Pro.
 - Purchase date: 2026-11-16.
-- Delivery and setup pending.
+- Delivered; Python 3.12.10, Git, VS Code and project clone configured.
+- Tailscale and OpenSSH Server installed; bidirectional SSH tested.
+- Lenovo driver updates and reboot completed; full graphics validation pending.
 
 ## 5. Current Software
 
@@ -96,12 +104,34 @@ PyTorch and the ML development environment have not yet been configured.
 1. Practise Python-style lists, nested arrays, dictionaries (if supported), and hash-table fundamentals in The Farmer Was Replaced. Implement a list-based hash table if native dictionaries are unavailable or to understand hashing and collision handling.
 2. Commit and push the locally tested rule-based chatbot changes.
 3. Resume Week 2, Lesson 3: store conversation history as a list of role/content dictionaries, pass history into `generate_response`, retrieve the latest user name, and implement `history` and `clear` commands. This task has not been started.
-4. Configure SSH keys and firewall access and test remote development.
+4. Configure independent ED25519 user keys, SSH Agent, and firewall/Tailnet access policies. Test unattended startup, remote restart, Wake-on-LAN feasibility, direct P2P connectivity, SFTP, VS Code Remote SSH and remote desktop.
 5. Begin foundational machine learning lessons.
 
-## 7. Latest Session
+## 7. Development Log
 
-**Date:** 2026-11-25
+### 2026-12-01 — Remote Development Infrastructure
+
+**Objective:** Establish a bidirectional remote development channel between the portable ThinkPad and the NVIDIA GPU laptop.
+
+**Completed and verified:**
+
+- Installed/configured the ThinkPad development environment, cloned the GitHub repository, and tested the chatbot.
+- Installed Lenovo driver updates and successfully rebooted; full graphics functionality has not yet been reverified.
+- Joined both Windows PCs to the same Tailscale network. Bidirectional connectivity and TCP port 22 tests succeeded.
+- Verified DERP London relay connectivity with observed round-trip latency of approximately 27–34 ms. Direct P2P connectivity was not established.
+- Confirmed OpenSSH Server running on both PCs; automatic startup of SSH and Tailscale was verified on the ThinkPad.
+- Verified both ED25519 SSH host fingerprints and successfully authenticated with Windows account passwords in both directions.
+- Remotely ran Python 3.12.10, Git status and `main.py` on the ThinkPad; the working tree was clean and reported up to date with its tracking branch at the time of testing.
+- Remotely queried the GPU laptop using `nvidia-smi`: RTX 4060 series, 8188 MiB VRAM, driver 621.01, 32°C and 0% utilization at the time of measurement. Verified Python 3.13.7 and Git 2.51.0.windows.2. Actual CUDA/PyTorch computation has not been tested.
+- Observed Steam Remote Play availability after connecting Tailscale; the actual streaming transport path has not been verified.
+
+**Concepts studied:** Mesh VPN, DERP versus direct P2P, control/data planes, TCP ports, Windows services, SSH host/user keys, SHA-256 fingerprints, password versus passphrase, Tailscale machine/node/auth keys, access control, unattended access, Wake-on-LAN, and PowerShell object pipelines.
+
+**Next remote infrastructure session:** Configure independent ED25519 user key pairs and SSH Agent; review Tailnet and Windows firewall permissions; investigate P2P connectivity; configure unattended mode and verify restart recovery; assess Wake-on-LAN; test SFTP, remote desktop and VS Code Remote SSH. Windows 11 Home cannot host native RDP; choose an alternative or a licensed edition upgrade. Subsequently configure and test PyTorch GPU computation.
+
+**Learning track:** Week 2 Lesson 3 remains deferred; resume the previously planned data structures practice and conversation-history task separately.
+
+### 2026-11-25 — Rule-based Chatbot
 
 **Completed:** Locally implemented and tested rule-based chatbot responses and function return values. GitHub progress log is readable.
 
