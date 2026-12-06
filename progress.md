@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-06
 
 ## 1. Project Objective
 
@@ -108,6 +108,39 @@ PyTorch and the ML development environment have not yet been configured.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-06 — Remote Infrastructure Sprint Plan
+
+**Status:** Planning session. Existing ED25519 user key pair discovered on one PC; device identity, key purpose and administrator membership remain to be checked. No new keys or configuration changes verified today.
+
+**Objective:** By 23 December 2026, establish a secure, reliable personal remote development and device management network using the existing two Windows PCs and optionally a mobile client.
+
+**Schedule:** 7–22 December inclusive, 2 hours of practice daily (16 days, 32 hours). Core remote development target: 15 December. Final acceptance testing: 22 December. This is a temporary infrastructure sprint, not a replacement for the long-term ML learning schedule.
+
+| Date | Planned task |
+|---|---|
+| Dec 7 | Inspect existing keys and server permissions; generate separate ED25519 user keys and verify bidirectional public-key authentication. |
+| Dec 8 | Configure SSH Agent and host aliases. |
+| Dec 9 | Review Tailnet grants/ACLs, Windows firewall rules and account privileges; retain password fallback until key access is verified. |
+| Dec 10 | Configure Tailscale unattended mode, automatic networking and power settings. |
+| Dec 11 | Test remote restart and reconnection without local login. |
+| Dec 12 | Configure and test native RDP on Windows Pro. |
+| Dec 13 | Configure remote desktop on Windows Home using a suitable alternative or licensed edition upgrade. |
+| Dec 14 | Test bidirectional SFTP and file access permissions. |
+| Dec 15 | Configure VS Code Remote SSH and verify remote project editing and execution. |
+| Dec 16 | Diagnose NAT, UDP and DERP relay connectivity; investigate direct P2P. |
+| Dec 17 | Study subnet routing, CIDR and IP forwarding. |
+| Dec 18 | Configure and test a subnet router for an explicitly authorised physical LAN. |
+| Dec 19 | Configure an exit node and verify the public IP and traffic routing. |
+| Dec 20 | Join an authorised mobile device and test SSH and remote desktop. |
+| Dec 21 | Assess Wake-on-LAN support, BIOS, network adapter and power states. |
+| Dec 22 | Perform cross-network acceptance tests, recovery checks and documentation. |
+
+**Acceptance criteria:** Verify SSH public-key login, remote desktop control, bidirectional file transfer, VS Code remote development, unattended restart/reconnection, authorised remote LAN access, exit-node routing, mobile access and least-privilege access controls. Test from a separate physical network, such as a mobile hotspot.
+
+**Constraints:** Direct P2P and Wake-on-LAN are best-effort objectives dependent on network and hardware support. Subnet routing is limited to networks owned or explicitly authorised by the user; avoid advertising shared university, accommodation or hotel networks without permission. Check overlapping subnet addresses and gateway availability. Cross-border connectivity is not guaranteed. No new hardware purchase is required for this sprint.
+
+**Next action:** Resume SSH key and administrator/configuration checks on both PCs. Preserve existing keys and working password access. Mark tasks complete only after verification. PyTorch/CUDA setup and the deferred chatbot conversation-history lesson remain separate subsequent tasks.
 
 ### 2026-12-01 — Remote Development Infrastructure
 
