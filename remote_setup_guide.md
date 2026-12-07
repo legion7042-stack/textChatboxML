@@ -1,0 +1,1128 @@
+# Windows Remote Development & Tailscale Setup Guide
+
+**Project:** textChatboxML  
+**Version:** v0.3  
+**Last updated:** 2026-12-07  
+**Status:** Work in Progress
+
+---
+
+## 1. Introduction
+
+### 1.1 Overview & Objectives
+
+This guide establishes a secure remote development and device management environment using Tailscale, OpenSSH and Visual Studio Code. It covers the complete configuration process from a newly installed Windows device to an integrated remote computing network.
+
+The implementation follows the sequence below:
+
+```text
+System & Hardware Inspection
+            |
+Development Environment Setup
+            |
+GitHub Repository Configuration
+            |
+Tailscale Network Integration
+            |
+OpenSSH Server Configuration
+            |
+SSH Public-key Authentication
+            |
+SSH Agent & Host Configuration
+            |
+Firewall & Access Control
+            |
+Unattended Access & Recovery
+            |
+RDP / SFTP / VS Code Remote SSH
+            |
+Subnet Routing & Exit Node
+            |
+Mobile Device Integration
+            |
+Final Acceptance Testing
+```
+
+The completed infrastructure will support secure remote access, distributed computing, remote development, file transfer, unattended device management and authorised network resource sharing.
+
+### 1.2 System Requirements
+
+| Component | Requirement |
+|---|---|
+| Operating System | **Windows 11 Home or Pro** |
+| Permissions | **Windows administrator access** |
+| Network | Active internet connection |
+| Tailscale | **Authorised access to the target Tailnet** |
+| Terminal | Windows PowerShell |
+| Development Tools | Python, Git and VS Code |
+| Remote Device | At least one available device for connection testing |
+
+**Windows Home supports OpenSSH Server but cannot host native Windows Remote Desktop (RDP) sessions.**
+
+The following example device information is used throughout this guide. Replace these values with the actual device configuration.
+
+| Device | Username | Tailscale IPv4 |
+|---|---|---|
+| Dev-Laptop | developer | 100.64.0.10 |
+| ML-Server | serveruser | 100.64.0.20 |
+
+---
+
+## 2. System & Hardware Inspection
+
+### 2.1 Device Identity
+
+Open PowerShell and identify the device hostname, current user and user directory.
+
+```powershell
+hostname
+whoami
+$env:USERPROFILE
+```
+
+Inspect the operating system and device model.
+
+```powershell
+Get-ComputerInfo |
+    Select-Object WindowsProductName,
+                  WindowsVersion,
+                  OsBuildNumber,
+                  CsManufacturer,
+                  CsModel
+```
+
+### 2.2 Hardware Information
+
+Inspect the processor:
+
+```powershell
+Get-CimInstance Win32_Processor |
+    Select-Object Name,
+                  NumberOfCores,
+                  NumberOfLogicalProcessors
+```
+
+Inspect installed memory:
+
+```powershell
+Get-CimInstance Win32_PhysicalMemory |
+    Select-Object Manufacturer, Capacity, Speed
+```
+
+Inspect graphics adapters:
+
+```powershell
+Get-CimInstance Win32_VideoController |
+    Select-Object Name, DriverVersion
+```
+
+Inspect storage devices and network adapters:
+
+```powershell
+Get-PhysicalDisk
+Get-NetAdapter
+```
+
+For devices equipped with an NVIDIA GPU:
+
+```powershell
+nvidia-smi
+```
+
+### 2.3 Driver Configuration
+
+- Install available Windows updates.
+- Install manufacturer-provided hardware drivers.
+- For Lenovo devices, use Lenovo Vantage where applicable.
+- Restart the device and repeat the hardware inspection.
+
+**Ensure that the correct graphics drivers are installed rather than relying on Microsoft Basic Display Adapter.**
+
+---
+
+## 3. Development Environment Setup
+
+### 3.1 Python
+
+Download and install Python:
+
+https://www.python.org/downloads/
+
+**Ensure Python is added to PATH during installation.**
+
+Verify the installation in a new PowerShell session:
+
+```powershell
+python --version
+where.exe python
+python -m pip --version
+```
+
+### 3.2 Git
+
+Download and install Git for Windows:
+
+https://git-scm.com/download/win
+
+Verify the installation:
+
+```powershell
+git --version
+```
+
+Configure the Git commit identity:
+
+```powershell
+git config --global user.name "Your Name"
+git config --global user.email "your-email@example.com"
+```
+
+Verify the configuration:
+
+```powershell
+git config --global --list
+```
+
+### 3.3 Visual Studio Code
+
+Download and install Visual Studio Code:
+
+https://code.visualstudio.com/
+
+Install the Python extension and sign in to GitHub if required.
+
+Verify the command-line installation:
+
+```powershell
+code --version
+```
+
+---
+
+## 4. GitHub Repository Configuration
+
+### 4.1 Local Project Directory
+
+Create a dedicated project directory:
+
+```powershell
+New-Item -ItemType Directory `
+    -Path "$env:USERPROFILE\Projects" -Force
+
+Set-Location "$env:USERPROFILE\Projects"
+```
+
+### 4.2 Repository Cloning
+
+Clone the required repository:
+
+```powershell
+git clone https://github.com/OWNER/REPOSITORY.git
+cd REPOSITORY
+```
+
+Verify the repository configuration:
+
+```powershell
+git status
+git remote -v
+```
+
+Synchronise the local repository:
+
+```powershell
+git pull origin main
+```
+
+Replace `main` if the repository uses a different branch.
+
+### 4.3 Python Virtual Environment
+
+Create a project-specific virtual environment:
+
+```powershell
+python -m venv .venv
+```
+
+Activate the environment:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+If PowerShell prevents script execution, apply a temporary execution policy to the current session:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+```
+
+Verify the active interpreter:
+
+```powershell
+Get-Command python
+```
+
+Deactivate the environment when required:
+
+```powershell
+deactivate
+```
+
+Alternatively, execute Python directly without activation:
+
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
+
+### 4.4 Git Ignore Configuration
+
+Create or update `.gitignore` in the repository root:
+
+```gitignore
+.venv/
+__pycache__/
+*.pyc
+.env
+```
+
+**Never commit private SSH keys, credentials, access tokens or sensitive environment files to GitHub.**
+
+### 4.5 Project Execution
+
+Run the project and confirm that it operates correctly:
+
+```powershell
+python main.py
+```
+
+---
+
+## 5. Tailscale Network Integration
+
+### 5.1 Installation & Authentication
+
+Download and install Tailscale:
+
+https://tailscale.com/download/windows
+
+1. Launch the Tailscale client.
+2. Authenticate using an authorised account.
+3. Join the intended Tailnet.
+4. Complete device approval if required.
+
+**New users must receive appropriate Tailnet permissions. Do not share administrator account credentials.**
+
+### 5.2 Service & Network Verification
+
+Verify that the Tailscale service is running:
+
+```powershell
+Get-Service Tailscale
+```
+
+List available Tailnet devices:
+
+```powershell
+tailscale status
+```
+
+Retrieve the local Tailscale IPv4 address:
+
+```powershell
+tailscale ip -4
+```
+
+Example:
+
+```text
+100.64.0.10    dev-laptop    windows
+100.64.0.20    ml-server     windows
+```
+
+### 5.3 Connectivity Testing
+
+Test the connection to a remote device:
+
+```powershell
+tailscale ping 100.64.0.20
+```
+
+Example relay connection:
+
+```text
+pong from ml-server via DERP(lhr) in 28ms
+```
+
+Example direct connection:
+
+```text
+pong from ml-server via 192.168.1.20:41641 in 5ms
+```
+
+Both direct and DERP-relayed connections are acceptable for initial SSH configuration.
+
+**If the output indicates `is local Tailscale IP`, verify that the target address belongs to the remote device rather than the current device.**
+
+---
+
+## 6. Windows OpenSSH Configuration
+
+### 6.1 Component Installation
+
+**Open PowerShell as Administrator.**
+
+Inspect installed OpenSSH components:
+
+```powershell
+Get-WindowsCapability -Online |
+    Where-Object Name -like 'OpenSSH*'
+```
+
+Install any missing components:
+
+```powershell
+Add-WindowsCapability -Online `
+    -Name OpenSSH.Client~~~~0.0.1.0
+
+Add-WindowsCapability -Online `
+    -Name OpenSSH.Server~~~~0.0.1.0
+```
+
+Verify the SSH client:
+
+```powershell
+ssh -V
+```
+
+### 6.2 SSH Server Configuration
+
+Start the SSH Server service:
+
+```powershell
+Start-Service sshd
+```
+
+Configure automatic startup:
+
+```powershell
+Set-Service -Name sshd -StartupType Automatic
+```
+
+Verify service status:
+
+```powershell
+Get-Service sshd
+```
+
+Expected status:
+
+```text
+Running
+```
+
+### 6.3 Windows Firewall
+
+Inspect the existing SSH firewall rule:
+
+```powershell
+Get-NetFirewallRule `
+    -Name "OpenSSH-Server-In-TCP" `
+    -ErrorAction SilentlyContinue
+```
+
+If the rule exists but is disabled:
+
+```powershell
+Enable-NetFirewallRule `
+    -Name "OpenSSH-Server-In-TCP"
+```
+
+If the rule does not exist:
+
+```powershell
+New-NetFirewallRule `
+    -Name "OpenSSH-Server-In-TCP" `
+    -DisplayName "OpenSSH Server (sshd)" `
+    -Enabled True `
+    -Direction Inbound `
+    -Protocol TCP `
+    -Action Allow `
+    -LocalPort 22
+```
+
+**The default firewall rule may permit connections from physical networks as well as Tailscale. This is a provisional configuration for initial testing. Restrict its scope during the security configuration stage.**
+
+**Do not configure public internet port forwarding for TCP port 22.**
+
+### 6.4 Port Verification
+
+Check whether the SSH Server is listening:
+
+```powershell
+Get-NetTCPConnection -LocalPort 22 -State Listen
+```
+
+Expected listening addresses:
+
+```text
+::          22
+0.0.0.0     22
+```
+
+Test the local SSH port:
+
+```powershell
+Test-NetConnection localhost -Port 22
+```
+
+From another Tailnet device, test the remote SSH port:
+
+```powershell
+Test-NetConnection 100.64.0.20 -Port 22
+```
+
+Required result:
+
+```text
+TcpTestSucceeded : True
+```
+
+---
+
+## 7. SSH Password Authentication
+
+### 7.1 Remote Account Identification
+
+On the target device, execute:
+
+```powershell
+hostname
+whoami
+```
+
+Example:
+
+```text
+ML-Server
+ml-server\serveruser
+```
+
+### 7.2 Initial SSH Connection
+
+From the client device:
+
+```powershell
+ssh serveruser@100.64.0.20
+```
+
+Use the target Windows account password when prompted.
+
+**A Windows Hello PIN is not the Windows account password.**
+
+### 7.3 Host Key Verification
+
+During the initial connection, SSH may request confirmation of the server's host key fingerprint.
+
+On the target device, obtain the ED25519 host key fingerprint through a trusted local session:
+
+```powershell
+ssh-keygen -lf `
+    "$env:ProgramData\ssh\ssh_host_ed25519_key.pub"
+```
+
+Compare the fingerprint against the client's displayed fingerprint.
+
+**Accept the host key only after confirming that both fingerprints match.**
+
+The verified host key is stored in:
+
+```text
+%USERPROFILE%\.ssh\known_hosts
+```
+
+### 7.4 Remote Session Verification
+
+After authentication, verify the remote identity:
+
+```powershell
+hostname
+whoami
+```
+
+Test the installed development tools:
+
+```powershell
+python --version
+git --version
+```
+
+For NVIDIA-equipped devices:
+
+```powershell
+nvidia-smi
+```
+
+If the remote session opens in CMD, enter PowerShell using:
+
+```cmd
+powershell
+```
+
+Exit the remote session:
+
+```text
+exit
+```
+
+Repeat the connection test in the opposite direction if bidirectional access is required.
+
+**Retain working password authentication until public-key authentication and recovery procedures have been verified.**
+
+---
+
+## 8. SSH Key Preparation
+
+### 8.1 Existing Key Inspection
+
+Inspect the current user's SSH directory:
+
+```powershell
+Get-ChildItem -Force "$env:USERPROFILE\.ssh"
+```
+
+Common SSH files include:
+
+| File | Description |
+|---|---|
+| `id_ed25519` | User private key |
+| `id_ed25519.pub` | User public key |
+| `known_hosts` | Verified server identities |
+| `authorized_keys` | Authorised user public keys |
+| `config` | SSH client configuration |
+
+Inspect existing public-key fingerprints:
+
+```powershell
+Get-ChildItem "$env:USERPROFILE\.ssh\*.pub" |
+    ForEach-Object {
+        ssh-keygen -lf $_.FullName
+    }
+```
+
+**Preserve existing keys. Do not overwrite keys used by GitHub or other services.**
+
+### 8.2 Account Privilege Inspection
+
+Check Windows account group membership:
+
+```powershell
+whoami /groups
+```
+
+Identify membership of the built-in Administrators group:
+
+```powershell
+whoami /groups |
+    Select-String "S-1-5-32-544"
+```
+
+### 8.3 SSH Server Configuration Inspection
+
+Inspect non-comment configuration lines:
+
+```powershell
+Get-Content "$env:ProgramData\ssh\sshd_config" |
+    Where-Object {
+        $_ -notmatch '^\s*#' -and $_ -match '\S'
+    }
+```
+
+The default Windows OpenSSH configuration may contain:
+
+```text
+AuthorizedKeysFile .ssh/authorized_keys
+
+Subsystem sftp sftp-server.exe
+
+Match Group administrators
+    AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys
+```
+
+Determine the applicable authorisation file:
+
+| Account Type | Default Authorisation File |
+|---|---|
+| Standard User | `%USERPROFILE%\.ssh\authorized_keys` |
+| Administrator | `%ProgramData%\ssh\administrators_authorized_keys` |
+
+**Select the authorisation file according to the actual server configuration and target account privileges.**
+
+---
+
+## 9. ED25519 Key Generation
+
+### 9.1 Independent Key Pair
+
+Generate a separate SSH key pair for each device requiring remote access.
+
+Create the SSH directory if necessary:
+
+```powershell
+New-Item -ItemType Directory `
+    -Path "$env:USERPROFILE\.ssh" -Force
+```
+
+Check whether the intended key files already exist:
+
+```powershell
+Test-Path "$env:USERPROFILE\.ssh\id_ed25519_remote"
+
+Test-Path "$env:USERPROFILE\.ssh\id_ed25519_remote.pub"
+```
+
+If neither file exists, generate a new key pair:
+
+```powershell
+ssh-keygen -t ed25519 `
+    -C "$env:COMPUTERNAME-remote" `
+    -f "$env:USERPROFILE\.ssh\id_ed25519_remote"
+```
+
+| Parameter | Description |
+|---|---|
+| `-t ed25519` | Key algorithm |
+| `-C` | Key identification comment |
+| `-f` | Output file path |
+
+**Protect the private key with a strong passphrase.**
+
+### 9.2 Key Verification
+
+Verify the generated files:
+
+```powershell
+Get-ChildItem -Force "$env:USERPROFILE\.ssh"
+```
+
+Expected files:
+
+```text
+id_ed25519_remote
+id_ed25519_remote.pub
+```
+
+Retrieve the public-key fingerprint:
+
+```powershell
+ssh-keygen -lf `
+    "$env:USERPROFILE\.ssh\id_ed25519_remote.pub"
+```
+
+Retrieve the public-key content:
+
+```powershell
+Get-Content "$env:USERPROFILE\.ssh\id_ed25519_remote.pub"
+```
+
+**Only transfer the `.pub` file or its contents. The private key must remain on its originating device.**
+
+---
+
+## 10. Public Key Deployment
+
+### 10.1 Authorisation Direction
+
+For bidirectional access, exchange public keys between the two devices.
+
+```text
+Device A                         Device B
+--------                         --------
+Private Key A                    Private Key B
+Public Key A  ---------------->  Authorised Key A
+Authorised Key B  <------------  Public Key B
+```
+
+Each device retains its own private key.
+
+### 10.2 Administrator Authorisation File
+
+The following procedure applies to the default Windows OpenSSH administrator configuration.
+
+**On the target device, open PowerShell as Administrator.**
+
+Define the authorisation file path:
+
+```powershell
+$authorizedKeys = `
+    "$env:ProgramData\ssh\administrators_authorized_keys"
+```
+
+Assign the client's complete public key:
+
+```powershell
+$publicKey = "ssh-ed25519 REPLACE_WITH_ACTUAL_KEY client-remote"
+```
+
+Check whether the authorisation file exists:
+
+```powershell
+Test-Path $authorizedKeys
+```
+
+If the file exists, inspect and back it up:
+
+```powershell
+Get-Content $authorizedKeys
+icacls.exe $authorizedKeys
+
+Copy-Item $authorizedKeys "$authorizedKeys.backup"
+```
+
+After confirming that the public key is not already present, append it:
+
+```powershell
+Add-Content -Path $authorizedKeys `
+    -Value $publicKey -Encoding ascii
+```
+
+**Append new public keys rather than overwriting existing authorised keys.**
+
+Each public key must occupy a separate line.
+
+### 10.3 File Permission Configuration
+
+Configure the access control list (ACL):
+
+```powershell
+icacls.exe $authorizedKeys /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"
+```
+
+| Parameter | Description |
+|---|---|
+| `/inheritance:r` | Remove inherited permissions |
+| `/grant:r` | Replace specified explicit grants |
+| `S-1-5-32-544` | Built-in Administrators group |
+| `S-1-5-18` | SYSTEM account |
+| `F` | Full Control |
+
+Verify the resulting permissions:
+
+```powershell
+icacls.exe $authorizedKeys
+```
+
+**Ensure that only SYSTEM and Administrators have access to the administrator authorisation file.**
+
+The preceding command does not remove unrelated explicit permission entries. Inspect and resolve any unexpected entries before proceeding.
+
+### 10.4 Public Key Verification
+
+Inspect the deployed public key:
+
+```powershell
+Get-Content $authorizedKeys
+```
+
+Verify its fingerprint:
+
+```powershell
+ssh-keygen -lf $authorizedKeys
+```
+
+Confirm that the fingerprint matches the original client public key.
+
+Repeat the deployment process on the opposite device if bidirectional access is required.
+
+### 10.5 Security Considerations
+
+**The default `administrators_authorized_keys` file is shared among administrator accounts.**
+
+This configuration should not be treated as account-specific authorisation in a multi-user environment.
+
+Standard-user accounts normally use:
+
+```text
+%USERPROFILE%\.ssh\authorized_keys
+```
+
+Standard-user authorisation, account-specific permissions and least-privilege configuration will be covered during the security hardening stage.
+
+---
+
+## 11. SSH Public-key Authentication
+
+### 11.1 Connection Testing
+
+From the client device, execute:
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\id_ed25519_remote" `
+    -o IdentitiesOnly=yes `
+    -o PreferredAuthentications=publickey `
+    serveruser@100.64.0.20
+```
+
+| Parameter | Description |
+|---|---|
+| `-i` | Specify the private identity file |
+| `IdentitiesOnly=yes` | Restrict eligible authentication identities |
+| `PreferredAuthentications=publickey` | Restrict authentication to public-key authentication |
+
+Enter the private-key passphrase if prompted.
+
+**The private-key passphrase is not the remote Windows account password.**
+
+### 11.2 Remote Identity Verification
+
+After authentication, execute:
+
+```powershell
+hostname
+whoami
+```
+
+Confirm that the displayed identity belongs to the intended remote device.
+
+Exit the session:
+
+```text
+exit
+```
+
+Repeat the test from the opposite device:
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\id_ed25519_remote" `
+    -o IdentitiesOnly=yes `
+    -o PreferredAuthentications=publickey `
+    developer@100.64.0.10
+```
+
+**Both connections must succeed using public-key authentication without falling back to account-password authentication.**
+
+### 11.3 Authentication Troubleshooting
+
+Enable verbose SSH diagnostics:
+
+```powershell
+ssh -vvv `
+    -i "$env:USERPROFILE\.ssh\id_ed25519_remote" `
+    -o IdentitiesOnly=yes `
+    -o PreferredAuthentications=publickey `
+    serveruser@100.64.0.20
+```
+
+Inspect server-side OpenSSH event logs:
+
+```powershell
+Get-WinEvent `
+    -LogName "OpenSSH/Operational" `
+    -MaxEvents 20
+```
+
+| Error | Configuration to Inspect |
+|---|---|
+| Connection timed out | Network, firewall and device availability |
+| Connection refused | SSH Server and listening port |
+| Permission denied (publickey) | Public key, account and file permissions |
+| Host key verification failed | Server identity and known host records |
+| Enter passphrase for key | Local private-key passphrase |
+
+**Do not remove existing host key records without independently verifying the server's identity.**
+
+---
+
+## 12. Configuration Checklist
+
+- [ ] Operating system and hardware inspected.
+- [ ] Required hardware drivers installed.
+- [ ] Python, Git and VS Code configured.
+- [ ] GitHub repository cloned and tested.
+- [ ] Python virtual environment configured.
+- [ ] Device authorised within the Tailnet.
+- [ ] Tailscale connectivity verified.
+- [ ] OpenSSH Client and Server installed.
+- [ ] SSH service configured for automatic startup.
+- [ ] TCP port 22 connectivity verified.
+- [ ] SSH host key fingerprint verified.
+- [ ] Initial SSH password authentication verified.
+- [ ] Independent ED25519 key pair generated.
+- [ ] Public key deployed to the correct authorisation file.
+- [ ] Authorisation file permissions verified.
+- [ ] SSH public-key authentication verified.
+- [ ] Bidirectional access verified, where required.
+- [ ] Working fallback access retained.
+
+---
+
+## 13. Planned Configuration Modules
+
+The following sections will be added after implementation and testing.
+
+| Section | Configuration Module | Status |
+|---|---|---|
+| 14 | SSH Agent & Passphrase Management | Pending |
+| 15 | SSH Config & Host Aliases | Pending |
+| 16 | Firewall & Tailnet Access Control | Pending |
+| 17 | Unattended Access & Automatic Startup | Pending |
+| 18 | Remote Restart & Recovery | Pending |
+| 19 | Remote Desktop | Pending |
+| 20 | SFTP File Transfer | Pending |
+| 21 | VS Code Remote SSH | Pending |
+| 22 | Direct P2P Connectivity | Pending |
+| 23 | Subnet Routing | Pending |
+| 24 | Exit Node Configuration | Pending |
+| 25 | Mobile Device Integration | Pending |
+| 26 | Wake-on-LAN & Power Management | Pending |
+| 27 | Final Acceptance Testing | Pending |
+| 28 | Remote ML & CUDA Environment | Pending |
+
+---
+
+## References
+
+- [Microsoft Learn — OpenSSH Installation](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)
+- [Microsoft Learn — OpenSSH Server Configuration](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-server-configuration)
+- [Microsoft Learn — OpenSSH Key-based Authentication](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement)
+- [Tailscale Documentation](https://tailscale.com/docs/)
+- [Python Documentation](https://docs.python.org/3/)
+- [Git Documentation](https://git-scm.com/doc)
+- [Visual Studio Code Documentation](https://code.visualstudio.com/docs)
+
+---
+
+## Revision History
+
+| Version | Date | Changes |
+|---|---|---|
+| v0.1 | 2026-12-07 | Initial configuration guide covering Windows, development tools, Tailscale and SSH authentication. |
+| v0.2 | 2026-12-07 | Restructured into a concise, operation-focused English configuration manual. |
+| v0.3 | 2026-12-07 | Added AI-assisted documentation guidelines for consistent future updates. |
+
+---
+
+## Appendix A — AI-Assisted Documentation Guidelines (Vibe Coding)
+
+This section defines the documentation standards for future AI-assisted updates. All contributors, including AI assistants, must follow these requirements when extending, revising or maintaining this guide.
+
+### A.1 Writing Style
+
+- Use **clear, concise and professional technical English**.
+- Maintain an instructional writing style consistent with technical setup guides and software documentation.
+- Prioritise practical configuration procedures over theoretical explanations.
+- Avoid conversational language, unnecessary commentary, repetitive explanations and subjective recommendations.
+- Use direct, imperative instructions when describing configuration procedures.
+- Keep all background information, overall objectives and the implementation roadmap within **Section 1.1**.
+- Subsequent technical sections must focus on **environment requirements, configuration procedures, commands, verification and essential security considerations**.
+
+### A.2 Document Structure
+
+- Maintain the existing Markdown heading hierarchy and section numbering.
+- Use consistent English terminology throughout the document.
+- Organise each configuration module in its actual execution order.
+- Divide complex configurations into numbered subsections.
+- Avoid unnecessary subsections and excessive fragmentation.
+- Preserve existing section titles and numbering unless structural changes are necessary.
+- Keep this appendix at the end of the document regardless of future chapter additions.
+
+### A.3 Formatting Standards
+
+Apply the following formatting conventions consistently:
+
+| Element | Formatting |
+|---|---|
+| Main section | `## N. Section Title` |
+| Subsection | `### N.N Subsection Title` |
+| Important requirements | **Bold text** |
+| Critical operations | **Bold text** |
+| Security warnings | **Bold text** |
+| Commands and scripts | Language-specific fenced code blocks |
+| File paths and filenames | Inline code |
+| Command parameters | Inline code |
+| Expected terminal output | Fenced text blocks |
+| Parameter comparisons | Markdown tables |
+| Acceptance criteria | Markdown checkboxes |
+
+Use bold formatting selectively to highlight important requirements, operations and security restrictions. Do not use excessive emphasis, emojis or decorative elements.
+
+### A.4 Command Documentation
+
+- Provide complete, executable commands wherever possible.
+- Use `powershell` as the default language identifier for Windows PowerShell commands.
+- Clearly specify whether commands must be executed on the client device or the target server.
+- Explicitly identify operations requiring **administrator privileges**.
+- Use consistent environment variables, filenames and example device identities.
+- Use PowerShell environment variables where appropriate to avoid hard-coded user directories.
+- Present commands in their actual execution order.
+- Include expected outputs or verification commands where necessary.
+- Ensure that configuration changes do not unintentionally overwrite existing files, credentials or working settings.
+
+### A.5 Technical Accuracy & Verification
+
+- **Do not present planned or untested configurations as verified implementations.**
+- Base documentation updates on actual configuration results, terminal outputs and confirmed user feedback.
+- Clearly distinguish verified procedures from supplementary instructions that have not been tested.
+- Consult official technical documentation when introducing unfamiliar commands, configuration parameters or security requirements.
+- Retain relevant troubleshooting procedures and known limitations.
+- Do not assume that a successful installation guarantees correct operation.
+- Include a verification procedure for each significant configuration module.
+
+### A.6 Security & Privacy
+
+- Never include real private keys, passwords, passphrases, access tokens or authentication credentials.
+- Replace personal usernames, email addresses, device identifiers and network addresses with consistent generic examples.
+- Preserve existing security warnings and recovery procedures.
+- Follow the principle of least privilege.
+- Avoid disabling working authentication methods until alternative access and recovery procedures have been verified.
+- Ensure that network access and resource sharing remain limited to explicitly authorised devices and networks.
+
+### A.7 Documentation Maintenance Workflow
+
+For every future documentation update:
+
+1. Read the latest versions of `progress.md` and `remote_setup_guide.md`.
+2. Identify newly completed and verified configuration milestones.
+3. Convert relevant implementation steps into concise, reproducible instructions.
+4. Extend the appropriate existing section or introduce a new configuration module.
+5. Preserve the established writing style, terminology and Markdown formatting.
+6. Update the configuration checklist and planned module list.
+7. Update Section 1.1 if the overall implementation roadmap has changed.
+8. Update the document version, modification date and revision history.
+9. Review the complete document for technical accuracy, consistency, duplication and security risks.
+
+**Do not rewrite unrelated sections or remove previously verified instructions without a technical reason.**
+
+### A.8 Project Documentation Responsibilities
+
+| File | Responsibility |
+|---|---|
+| `progress.md` | Development progress, experimental results, learning records, unresolved issues and future tasks. |
+| `remote_setup_guide.md` | Reproducible configuration procedures, commands, verification methods and essential security requirements. |
+| `README.md` | Project overview and navigation to relevant documentation. |
+
+Personal learning notes and detailed experimental discussions should remain in `progress.md` rather than being incorporated into the configuration guide.
+
+### A.9 Version Control
+
+Use incremental document versions to track meaningful configuration updates.
+
+| Version Change | Application |
+|---|---|
+| v0.x | Development-stage documentation updates |
+| v1.0 | First complete and verified release |
+| v1.x | Subsequent configuration additions and improvements |
+| v2.0 | Major architectural or structural revisions |
+
+Each revision must include an updated modification date and a concise description of the changes.
+
+### A.10 AI Collaboration Principles
+
+The role of AI is to assist with documentation maintenance, technical verification and procedural organisation while preserving the author's established requirements.
+
+**Documentation must remain reproducible, technically accurate, concise and consistent throughout its development.**
+
+The final document should function as a standalone technical setup guide that can be followed by a new user without requiring access to previous conversations, personal development logs or undocumented configuration decisions.
+
+---
+
+**End of document.**
