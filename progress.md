@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
 ## 1. Project Objective
 
@@ -48,8 +48,9 @@ Open-source libraries, pretrained models, and public datasets may be used.
 
 ### In Progress
 
-- [ ] Maintain `progress.md`.
-- [ ] Harden SSH remote access with user keys and restricted access policies.
+- [x] Maintain `progress.md` through the latest verified milestone.
+- [x] Generate independent ED25519 remote-access user keys and test bidirectional public-key login.
+- [ ] Harden SSH remote access with restricted access policies and configure SSH Agent.
 - [ ] Complete remote development using VS Code Remote SSH.
 
 ### Not Started
@@ -74,7 +75,7 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - Network: Tailscale.
 - Remote access: bidirectional OpenSSH password login verified.
 - Python: 3.13.7; Git: 2.51.0.windows.2.
-- SSH key authentication, unattended access and CUDA computation remain unverified.
+- SSH public-key authentication verified by user-reported bidirectional tests; unattended access and CUDA computation remain unverified.
 
 ### Portable Development Laptop
 
@@ -108,6 +109,17 @@ PyTorch and the ML development environment have not yet been configured.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-07 — SSH Public-key Authentication (Day 1)
+
+**Completed:** Inspected both Windows accounts, existing keys, SSH services and server configuration. Generated independent `id_ed25519_remote` key pairs with matching public-key fingerprints; preserved the ML server's existing default key. Both accounts belong to Administrators and both configurations select the shared administrators authorization file. User reported successful bidirectional SSH login with explicit remote identity file, `IdentitiesOnly=yes` and `PreferredAuthentications=publickey`; ThinkPad hostname and account confirmed in supplied remote terminal output. Password fallback remains enabled. Both SSH Agent services were stopped at inspection.
+
+**Device names:** ThinkPad is `Thinkpad-7042`; ML server is `Laptop-7042`. Tailscale connectivity remains relayed via DERP London; direct connection not established.
+
+**Verification boundary:** Final ACL listings and reverse-direction terminal transcript were not supplied; bidirectional success is user-reported. Shared administrator authorization and least-privilege review remain pending.
+
+**Next action (Dec 8):** Configure SSH Agent on both devices, load the independent remote keys, configure SSH client host aliases and verify login without repeatedly entering the private-key passphrase. Keep password fallback until recovery and access policies are reviewed.
+
 
 ### 2026-12-06 — Remote Infrastructure Sprint Plan
 
