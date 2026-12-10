@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-10
 
 ## 1. Project Objective
 
@@ -46,11 +46,15 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - [x] Verify both SSH host key fingerprints.
 - [x] Execute the chatbot remotely on the ThinkPad and query the NVIDIA GPU on the ML server through SSH.
 
+- [x] Generate independent ED25519 remote-access user keys and verify bidirectional public-key login.
+- [x] Configure SSH Agent automatic startup and load independent remote keys on both PCs; verify matching fingerprints.
+- [x] Configure SSH host aliases and verify bidirectional non-interactive Agent-backed authentication and remote command execution.
+- [x] Enable and verify Tailscale unattended mode on the ML server; verify inbound SSH after Windows sign-out.
+
 ### In Progress
 
-- [x] Maintain `progress.md` through the latest verified milestone.
-- [x] Generate independent ED25519 remote-access user keys and test bidirectional public-key login.
-- [ ] Harden SSH remote access with restricted access policies and configure SSH Agent.
+- [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
+- [ ] Harden SSH remote access, Windows Firewall, account/file permissions and Tailnet access policies.
 - [ ] Complete remote development using VS Code Remote SSH.
 
 ### Not Started
@@ -73,9 +77,9 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - RAM: 24GB.
 - OS: Windows 11 Home.
 - Network: Tailscale.
-- Remote access: bidirectional OpenSSH password login verified.
+- Remote access: bidirectional OpenSSH password and Agent-backed public-key login verified; password fallback remains enabled.
 - Python: 3.13.7; Git: 2.51.0.windows.2.
-- SSH public-key authentication verified by user-reported bidirectional tests; unattended access and CUDA computation remain unverified.
+- Tailscale unattended mode confirmed; SSH after Windows sign-out verified. Reboot-following connectivity and Agent operation observed, with exact pre-login/no-reload conditions pending explicit confirmation. CUDA computation remains unverified.
 
 ### Portable Development Laptop
 
@@ -86,7 +90,7 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - OS: Windows 11 Pro.
 - Purchase date: 2026-11-16.
 - Delivered; Python 3.12.10, Git, VS Code and project clone configured.
-- Tailscale and OpenSSH Server installed; bidirectional SSH tested.
+- Tailscale and OpenSSH Server installed; bidirectional Agent-backed SSH and host alias tested. Inbound and outbound connectivity observed in the reboot-test sequence; explicit reboot/no-reload/pre-login conditions and unattended configuration still need confirmation.
 - Lenovo driver updates and reboot completed; full graphics validation pending.
 
 ## 5. Current Software
@@ -105,10 +109,30 @@ PyTorch and the ML development environment have not yet been configured.
 1. Practise Python-style lists, nested arrays, dictionaries (if supported), and hash-table fundamentals in The Farmer Was Replaced. Implement a list-based hash table if native dictionaries are unavailable or to understand hashing and collision handling.
 2. Commit and push the locally tested rule-based chatbot changes.
 3. Resume Week 2, Lesson 3: store conversation history as a list of role/content dictionaries, pass history into `generate_response`, retrieve the latest user name, and implement `history` and `clear` commands. This task has not been started.
-4. Configure independent ED25519 user keys, SSH Agent, and firewall/Tailnet access policies. Test unattended startup, remote restart, Wake-on-LAN feasibility, direct P2P connectivity, SFTP, VS Code Remote SSH and remote desktop.
+4. Prioritise the remote infrastructure sprint: inspect and harden SSH server/account/file permissions, Windows Firewall and Tailnet access policies while preserving recovery access; confirm unattended reboot/key persistence conditions and power settings. Then configure remote desktop, SFTP and VS Code Remote SSH, followed by P2P investigation, authorised subnet routing, exit node, mobile access and Wake-on-LAN feasibility.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-09 to 2026-12-10 — SSH Agent, Host Aliases and Unattended Access
+
+**Completed and verified:**
+
+- Enabled `ssh-agent` automatic startup on both PCs and added each independent `id_ed25519_remote` private key using `ssh-add`. Verified each Agent fingerprint against its corresponding public key; the two identities are distinct.
+- Configured SSH client host aliases `ml-server` (ThinkPad to ML server) and `thinkpad` (reverse), with explicit identity selection, public-key authentication, agent forwarding disabled, and keepalive settings.
+- Verified both directions with `ssh -v -o BatchMode=yes <alias> hostname`. Logs show `explicit agent`, successful public-key authentication, matching known host keys, expected remote hostnames and exit status 0. Both connections negotiated `curve25519-sha256`, `ssh-ed25519` host authentication and `chacha20-poly1305@openssh.com`.
+- On the ML server, confirmed Tailscale, sshd, ssh-agent, DHCP, DNS Client and WLAN AutoConfig running with automatic startup. Ethernet was active. Tailscale preferences showed `WantRunning: true`, `LoggedOut: false` and `ForceDaemon: true` after unattended mode was enabled.
+- ML server sign-out test succeeded: Tailnet reachable, TCP 22 reachable, and non-interactive SSH command returned the expected hostname while the local desktop session was signed out. All ten Tailscale ping attempts received replies through London DERP (24–43 ms); direct P2P was not established.
+- During subsequent reboot-test sequences, successful inbound SSH and outbound Agent-backed authentication were observed on both devices; the original Agent fingerprints remained available and the expected hostnames were returned.
+
+**Troubleshooting:** Initial ML server reboot test showed the node offline, Tailscale ping timeouts and TCP 22 failure. Current service/Internet diagnostics and the later sign-out and connection tests succeeded. The root cause of the initial outage is not established; startup delay is only a hypothesis.
+
+**Verification boundary:** Terminal output confirms successful connectivity and Agent-backed authentication, but does not independently establish the exact reboot, pre-desktop-login or no-key-reload conditions. Confirm these explicitly for both devices, along with ThinkPad unattended settings and power management. Remote restart initiated through SSH, cross-network recovery, and sleep/lid behaviour have not yet been verified. Password and keyboard-interactive authentication remain advertised by both servers; no security hardening changes have been made. No new private keys, fingerprints, account identifiers or IP addresses are recorded in this update.
+
+**Schedule adjustment (Dec 10):** SSH Agent/aliases completed and unattended/restart testing advanced ahead of the original order. Prioritise outstanding security checks and power/recovery validation, then remote desktop, SFTP and VS Code Remote SSH. Aim to retain the Dec 15 core milestone and Dec 22 final acceptance, with Dec 23 as the completion deadline. Allow up to four hours for the catch-up session; P2P, Wake-on-LAN and authorised subnet routing remain conditional on external constraints.
+
+**Next action:** Read-only inspection of both `sshd_config` files, effective authentication settings, administrator authorization-file ACLs, SSH firewall filters and existing Tailnet grants. Preserve password fallback and local recovery access until changes are tested one host at a time. Update the separate English setup tutorial after the relevant steps are verified.
+
 
 ### 2026-12-07 — SSH Public-key Authentication (Day 1)
 
