@@ -1,8 +1,8 @@
 # Windows Remote Development & Tailscale Setup Guide
 
 **Project:** textChatboxML  
-**Version:** v0.3  
-**Last updated:** 2026-12-07  
+**Version:** v0.4  
+**Last updated:** 2026-12-12  
 **Status:** Work in Progress
 
 ---
@@ -952,20 +952,24 @@ Get-WinEvent `
 - [ ] SSH public-key authentication verified.
 - [ ] Bidirectional access verified, where required.
 - [ ] Working fallback access retained.
+- [ ] SSH Agent automatic startup and fingerprints verified.
+- [ ] Host aliases and non-interactive Agent-backed login verified.
+- [ ] Unattended mode and sign-out access verified on each target.
+- [ ] Pre-login reboot recovery and post-reboot Agent persistence verified.
 
 ---
 
 ## 13. Planned Configuration Modules
 
-The following sections will be added after implementation and testing.
+The following table tracks configuration modules and their verification status.
 
 | Section | Configuration Module | Status |
 |---|---|---|
-| 14 | SSH Agent & Passphrase Management | Pending |
-| 15 | SSH Config & Host Aliases | Pending |
-| 16 | Firewall & Tailnet Access Control | Pending |
-| 17 | Unattended Access & Automatic Startup | Pending |
-| 18 | Remote Restart & Recovery | Pending |
+| 14 | SSH Agent & Passphrase Management | Verified on both devices |
+| 15 | SSH Config & Host Aliases | Verified on both devices |
+| 16 | Firewall & Tailnet Access Control | ML-Server inspection verified; hardening pending |
+| 17 | Unattended Access & Automatic Startup | ML-Server sign-out verified; second device pending confirmation |
+| 18 | Remote Restart & Recovery | Procedure documented; final acceptance pending |
 | 19 | Remote Desktop | Pending |
 | 20 | SFTP File Transfer | Pending |
 | 21 | VS Code Remote SSH | Pending |
@@ -976,6 +980,219 @@ The following sections will be added after implementation and testing.
 | 26 | Wake-on-LAN & Power Management | Pending |
 | 27 | Final Acceptance Testing | Pending |
 | 28 | Remote ML & CUDA Environment | Pending |
+
+---
+
+## 14. SSH Agent & Passphrase Management
+
+### 14.1 Service Configuration
+
+On each device, open PowerShell with **administrator privileges**.
+
+```powershell
+Set-Service -Name ssh-agent -StartupType Automatic
+Start-Service ssh-agent
+Get-Service ssh-agent | Select-Object Name, Status, StartType
+```
+
+Confirm that the service is Running and Automatic.
+
+### 14.2 Identity Loading
+
+Under the Windows account that will initiate SSH connections, run:
+
+```powershell
+ssh-add "$env:USERPROFILE\.ssh\id_ed25519_remote"
+ssh-add -l
+ssh-keygen -lf "$env:USERPROFILE\.ssh\id_ed25519_remote.pub"
+```
+
+Enter the private-key passphrase when prompted. Verify that the two fingerprints match. **Keep independent private keys on each device. Never transfer private keys to another device.**
+
+---
+
+## 15. SSH Config & Host Aliases
+
+### 15.1 Client Configuration
+
+Open the client configuration file without overwriting existing entries.
+
+```powershell
+$config = "$env:USERPROFILE\.ssh\config"
+if (-not (Test-Path $config)) {
+    New-Item -Path $config -ItemType File
+}
+notepad $config
+```
+
+On Dev-Laptop, add the following block using the actual target address and account.
+
+```ssh-config
+Host ml-server
+    HostName 100.64.0.20
+    User serveruser
+    Port 22
+    IdentityFile ~/.ssh/id_ed25519_remote
+    IdentitiesOnly yes
+    PreferredAuthentications publickey
+    ForwardAgent no
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+```
+
+On ML-Server, configure the reverse connection.
+
+```ssh-config
+Host dev-laptop
+    HostName 100.64.0.10
+    User developer
+    Port 22
+    IdentityFile ~/.ssh/id_ed25519_remote
+    IdentitiesOnly yes
+    PreferredAuthentications publickey
+    ForwardAgent no
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+```
+
+**Save the file as config without a .txt extension.**
+
+### 15.2 Connection Verification
+
+On Dev-Laptop:
+
+```powershell
+ssh -G ml-server
+ssh -v -o BatchMode=yes ml-server hostname
+```
+
+On ML-Server:
+
+```powershell
+ssh -v -o BatchMode=yes dev-laptop hostname
+```
+
+Confirm explicit agent, successful public-key authentication, the expected remote hostname and exit status 0. Both directions have been verified on the project devices.
+
+Client-side authentication preferences do not disable server-side password authentication.
+
+---
+
+## 16. Firewall & Tailnet Access Control
+
+### 16.1 Read-only Security Inspection
+
+On the target server, open elevated PowerShell.
+
+```powershell
+Get-Content "$env:ProgramData\ssh\sshd_config"
+sshd -T | Select-String '^(port|listenaddress|pubkeyauthentication|passwordauthentication|kbdinteractiveauthentication|authenticationmethods|authorizedkeysfile|allowusers|allowgroups|denyusers|denygroups|maxauthtries|allowagentforwarding|allowtcpforwarding) '
+icacls "$env:ProgramData\ssh\administrators_authorized_keys"
+icacls "$env:USERPROFILE\.ssh\id_ed25519_remote"
+whoami
+whoami /groups
+```
+
+Inspect the existing SSH firewall rule:
+
+```powershell
+$rule = Get-NetFirewallRule -Name "OpenSSH-Server-In-TCP"
+$rule | Select-Object Name, Enabled, Direction, Action, Profile
+$rule | Get-NetFirewallAddressFilter
+$rule | Get-NetFirewallInterfaceFilter
+$rule | Get-NetFirewallPortFilter
+```
+
+Check the administrator Match Group block separately; unqualified sshd -T does not establish the effective per-user configuration. Confirm that the administrator authorisation file grants access only to SYSTEM and Administrators. Review all applicable inbound rules before determining actual exposure.
+
+**ML-Server inspection verified; security changes are pending. Retain working fallback authentication and local recovery access. Preserve TCP forwarding for VS Code Remote SSH.**
+
+---
+
+## 17. Unattended Access & Automatic Startup
+
+### 17.1 Service Configuration
+
+On the target device, open elevated PowerShell.
+
+```powershell
+Get-Service ssh-agent,sshd,Tailscale | Select-Object Name, Status, StartType
+tailscale set --unattended=true
+tailscale debug prefs | Select-String 'ForceDaemon|WantRunning|LoggedOut'
+```
+
+Confirm sshd and Tailscale are running with automatic startup. On the tested Tailscale version, expect WantRunning and ForceDaemon to be true, and LoggedOut to be false. Alternatively, confirm **Run unattended** in Tailscale preferences. Debug fields may vary by version.
+
+### 17.2 Sign-out Verification
+
+**Save open files and retain physical access to the target device.**
+
+On ML-Server, sign out:
+
+```powershell
+shutdown /l
+```
+
+Keep ML-Server at the Windows sign-in screen. On Dev-Laptop:
+
+```powershell
+tailscale status
+tailscale ping 100.64.0.20
+Test-NetConnection 100.64.0.20 -Port 22
+ssh -o BatchMode=yes ml-server hostname
+```
+
+Confirm successful TCP connectivity and the expected hostname without signing in locally. Repeat in the opposite direction where required. DERP relay connectivity is acceptable.
+
+ML-Server sign-out access has been verified. Dev-Laptop unattended settings and final test conditions require confirmation.
+
+---
+
+## 18. Remote Restart & Recovery
+
+### 18.1 Persistence Verification
+
+**The procedure is documented; explicit pre-login reboot and no-key-reload acceptance conditions remain to be confirmed on both devices. Remote restart initiated over SSH has not been verified.**
+
+Save open files and restart one target at a time from local PowerShell.
+
+```powershell
+Restart-Computer
+```
+
+Keep the target at the sign-in screen and repeat Section 17.2 from the other device. Allow network initialisation time.
+
+After the inbound test, sign in locally and verify Agent persistence without re-adding the key.
+
+```powershell
+Get-Service ssh-agent,sshd,Tailscale | Select-Object Name, Status, StartType
+ssh-add -l
+ssh -v -o BatchMode=yes dev-laptop hostname
+```
+
+The final command applies to ML-Server; use ml-server on Dev-Laptop. Verify the original fingerprint, explicit agent, public-key authentication and exit status 0.
+
+### 18.2 Troubleshooting
+
+If the target remains offline, inspect it locally.
+
+```powershell
+Get-Service Tailscale,sshd,ssh-agent,WlanSvc,Dhcp,Dnscache | Select-Object Name,Status,StartType
+tailscale status
+tailscale ip -4
+tailscale debug prefs | Select-String 'ForceDaemon|WantRunning|LoggedOut'
+Get-NetAdapter | Select-Object Name,Status,LinkSpeed
+tailscale netcheck
+```
+
+| Result | Inspect |
+|---|---|
+| Target offline | Physical network, Tailscale service and unattended settings |
+| Tailnet reachable, TCP 22 unavailable | SSH service, listener and firewall |
+| TCP 22 reachable, authentication fails | SSH keys, account and authorisation settings |
+| Sign-out succeeds, restart fails | Boot-time network and service initialisation |
+
+**Do not regenerate SSH keys or remove trusted host records to troubleshoot an offline Tailscale node.** Sleep, lid closure, power-loss recovery and Wake-on-LAN require separate testing.
 
 ---
 
@@ -998,6 +1215,7 @@ The following sections will be added after implementation and testing.
 | v0.1 | 2026-12-07 | Initial configuration guide covering Windows, development tools, Tailscale and SSH authentication. |
 | v0.2 | 2026-12-07 | Restructured into a concise, operation-focused English configuration manual. |
 | v0.3 | 2026-12-07 | Added AI-assisted documentation guidelines for consistent future updates. |
+| v0.4 | 2026-12-12 | Added SSH Agent, host aliases, unattended access, restart tests and read-only security inspection. |
 
 ---
 
