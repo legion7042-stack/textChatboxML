@@ -1,8 +1,8 @@
 # Windows Remote Development & Tailscale Setup Guide
 
 **Project:** textChatboxML  
-**Version:** v0.4  
-**Last updated:** 2026-12-12  
+**Version:** v0.5  
+**Last updated:** 2026-12-13  
 **Status:** Work in Progress
 
 ---
@@ -952,6 +952,8 @@ Get-WinEvent `
 - [ ] SSH public-key authentication verified.
 - [ ] Bidirectional access verified, where required.
 - [ ] Working fallback access retained.
+- [ ] SSH server configuration backup and syntax validated.
+- [ ] Public-key-only SSH policy and positive/negative login tests verified.
 - [ ] SSH Agent automatic startup and fingerprints verified.
 - [ ] Host aliases and non-interactive Agent-backed login verified.
 - [ ] Unattended mode and sign-out access verified on each target.
@@ -967,7 +969,7 @@ The following table tracks configuration modules and their verification status.
 |---|---|---|
 | 14 | SSH Agent & Passphrase Management | Verified on both devices |
 | 15 | SSH Config & Host Aliases | Verified on both devices |
-| 16 | Firewall & Tailnet Access Control | ML-Server inspection verified; hardening pending |
+| 16 | Firewall & Tailnet Access Control | ML-Server SSH authentication verified; firewall and Tailnet pending |
 | 17 | Unattended Access & Automatic Startup | ML-Server sign-out verified; second device pending confirmation |
 | 18 | Remote Restart & Recovery | Procedure documented; final acceptance pending |
 | 19 | Remote Desktop | Pending |
@@ -1105,7 +1107,105 @@ $rule | Get-NetFirewallPortFilter
 
 Check the administrator Match Group block separately; unqualified sshd -T does not establish the effective per-user configuration. Confirm that the administrator authorisation file grants access only to SYSTEM and Administrators. Review all applicable inbound rules before determining actual exposure.
 
-**ML-Server inspection verified; security changes are pending. Retain working fallback authentication and local recovery access. Preserve TCP forwarding for VS Code Remote SSH.**
+**ML-Server inspection verified. Retain working fallback authentication until key access and local recovery are available. Preserve TCP forwarding for VS Code Remote SSH.**
+
+### 16.2 Configuration Backup & Effective Settings
+
+On the target server, use **local elevated PowerShell** and retain physical recovery access.
+
+```powershell
+$config = "$env:ProgramData\ssh\sshd_config"
+$backup = "$config.backup-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+Copy-Item $config $backup
+Get-FileHash $config, $backup
+sshd -t
+$LASTEXITCODE
+```
+
+Confirm matching hashes and exit code 0. Hash comparison is an additional verification step; the project backup was checked by file size. Inspect the effective settings for the intended account using the example connection parameters below.
+
+```powershell
+sshd -T -C "user=serveruser,host=dev-laptop,addr=100.64.0.10,laddr=100.64.0.20,lport=22"
+Get-NetConnectionProfile |
+    Select-Object Name,InterfaceAlias,NetworkCategory,IPv4Connectivity
+```
+
+### 16.3 SSH Authentication Policy
+
+**Verify working key-based access before disabling password authentication.** Open the server configuration as administrator.
+
+```powershell
+notepad "$env:ProgramData\ssh\sshd_config"
+```
+
+Add the following global directives after the opening comments and before any active Match block. Replace serveruser with the intended lowercase Windows account name. Avoid conflicting active directives and preserve the existing administrator authorisation and SFTP configuration.
+
+```ssh-config
+# Remote Access Security Policy
+PubkeyAuthentication yes
+PasswordAuthentication no
+AuthenticationMethods publickey
+PermitEmptyPasswords no
+AllowUsers serveruser
+AllowAgentForwarding no
+AllowTcpForwarding yes
+MaxAuthTries 3
+```
+
+Validate the saved configuration before restarting the service.
+
+```powershell
+sshd -t
+$LASTEXITCODE
+sshd -T -C "user=serveruser,host=dev-laptop,addr=100.64.0.10,laddr=100.64.0.20,lport=22" |
+    Select-String '^(authorizedkeysfile|pubkeyauthentication|passwordauthentication|authenticationmethods|allowagentforwarding|allowtcpforwarding|allowusers|maxauthtries|permitemptypasswords) '
+```
+
+**Proceed only if the syntax check returns 0 and the effective settings match the intended policy.**
+
+```powershell
+Restart-Service sshd
+Get-Service sshd
+```
+
+### 16.4 Positive & Negative Authentication Tests
+
+From Dev-Laptop, verify ML-Server access using a new connection.
+
+```powershell
+ssh -v -o BatchMode=yes ml-server hostname
+```
+
+Confirm the expected hostname, exit status 0 and successful public-key authentication via the Agent.
+
+Then disable client-side public-key authentication and request password authentication.
+
+```powershell
+ssh -v -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 ml-server hostname
+```
+
+Expected server response:
+
+```text
+Authentications that can continue: publickey
+Permission denied (publickey).
+```
+
+Both live tests have been verified on ML-Server. Account allowlist and forwarding enforcement have been checked in effective configuration but not independently tested at runtime. Repeat the procedure on Dev-Laptop using its own authorised account and reverse host alias.
+
+### 16.5 Recovery
+
+If the new policy prevents authorised access, restore the backup from local elevated PowerShell. Use the actual backup path if the original PowerShell variables are no longer available.
+
+```powershell
+Copy-Item $backup $config -Force
+sshd -t
+if ($LASTEXITCODE -eq 0) {
+    Restart-Service sshd
+}
+```
+
+**Do not proceed to firewall changes until the authentication tests succeed.** Firewall scope and Tailnet access policy changes remain pending.
 
 ---
 
@@ -1216,6 +1316,7 @@ tailscale netcheck
 | v0.2 | 2026-12-07 | Restructured into a concise, operation-focused English configuration manual. |
 | v0.3 | 2026-12-07 | Added AI-assisted documentation guidelines for consistent future updates. |
 | v0.4 | 2026-12-12 | Added SSH Agent, host aliases, unattended access, restart tests and read-only security inspection. |
+| v0.5 | 2026-12-13 | Added verified ML-Server SSH authentication policy, backup, effective configuration checks, acceptance tests and recovery. |
 
 ---
 
