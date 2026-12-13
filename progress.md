@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-13
 
 ## 1. Project Objective
 
@@ -51,10 +51,12 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - [x] Configure SSH host aliases and verify bidirectional non-interactive Agent-backed authentication and remote command execution.
 - [x] Enable and verify Tailscale unattended mode on the ML server; verify inbound SSH after Windows sign-out.
 
+- [x] Harden ML server SSH authentication and verify public-key success and password-only rejection.
+
 ### In Progress
 
 - [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
-- [ ] Harden SSH remote access, Windows Firewall, account/file permissions and Tailnet access policies.
+- [ ] Harden ThinkPad SSH authentication and both hosts' Windows Firewall, account/file permissions and Tailnet access policies.
 - [ ] Complete remote development using VS Code Remote SSH.
 
 ### Not Started
@@ -77,7 +79,7 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - RAM: 24GB.
 - OS: Windows 11 Home.
 - Network: Tailscale.
-- Remote access: bidirectional OpenSSH password and Agent-backed public-key login verified; password fallback remains enabled.
+- Remote access: bidirectional Agent-backed public-key login verified. ML server now requires public-key authentication; password-only login rejected in a live test. ThinkPad server hardening remains pending.
 - Python: 3.13.7; Git: 2.51.0.windows.2.
 - Tailscale unattended mode confirmed; SSH after Windows sign-out verified. Reboot-following connectivity and Agent operation observed, with exact pre-login/no-reload conditions pending explicit confirmation. CUDA computation remains unverified.
 
@@ -113,6 +115,16 @@ PyTorch and the ML development environment have not yet been configured.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-12 to 2026-12-13 — ML Server SSH Authentication Hardening
+
+**Completed and verified:** Inspected the ML server's SSH configuration, account membership, private-key permissions and shared administrator authorisation-file ACL. The authorisation file grants full control to SYSTEM and Administrators only; no ACL changes were made. Created a timestamped configuration backup and confirmed that the original and revised configurations pass `sshd -t` (exit code 0). Used `sshd -T -C` to verify the effective configuration for the intended account, including the administrator authorisation-file override.
+
+Configured public-key-only authentication, disabled password authentication and agent forwarding, restricted SSH login to the intended local account, reduced MaxAuthTries to 3 and retained TCP forwarding for remote development. After service reload, a new Agent-backed SSH session returned the expected hostname with exit status 0. A password-only negative test reached the server but was rejected with `Permission denied (publickey)`; both live traces advertised only publickey. The server host key remained unchanged.
+
+**Network inspection:** The existing SSH allow rule is enabled for the Private profile, with unrestricted source addresses and interfaces. The Tailscale interface is Private and the observed physical network interfaces are Public. This does not establish the complete firewall policy.
+
+**Pending:** Audit active inbound firewall rules and restrict SSH access to authorised Tailscale sources; apply corresponding SSH security configuration on the ThinkPad; review Tailnet grants and account privileges. Independent negative tests of the account allowlist, agent forwarding and firewall scope remain pending. Preserve local administrator recovery and the configuration backup. SFTP and VS Code Remote SSH are not yet tested.
 
 ### 2026-12-09 to 2026-12-10 — SSH Agent, Host Aliases and Unattended Access
 
