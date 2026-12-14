@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-14
 
 ## 1. Project Objective
 
@@ -53,10 +53,12 @@ Open-source libraries, pretrained models, and public datasets may be used.
 
 - [x] Harden ML server SSH authentication and verify public-key success and password-only rejection.
 
+- [x] Restrict ML server dedicated OpenSSH firewall rule and verify authorised SSH connectivity.
+
 ### In Progress
 
 - [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
-- [ ] Harden ThinkPad SSH authentication and both hosts' Windows Firewall, account/file permissions and Tailnet access policies.
+- [ ] Harden ThinkPad SSH authentication and its dedicated firewall rule; complete both hosts' effective access-policy review, Tailnet grants and unauthorised-source tests.
 - [ ] Complete remote development using VS Code Remote SSH.
 
 ### Not Started
@@ -115,6 +117,16 @@ PyTorch and the ML development environment have not yet been configured.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-14 — ML Server Firewall Rule Hardening
+
+**Completed and verified:** All three Windows Firewall profiles are enabled with default inbound Block and outbound Allow. Exported a timestamped firewall policy backup (561,152 bytes). Audited potential TCP 22 inbound allow rules, including application, service, port, address and interface filters. Identified overlapping Tailscale-In rules for the local Tailscale IPv4 and IPv6 addresses, allowing any protocol and port. Other application/system rules were not modified.
+
+Restricted the existing OpenSSH-Server-In-TCP rule in PersistentStore to the Private profile, Tailscale interface and the authorised peer's Tailscale IPv4 address. ActiveStore output confirmed the intended effective rule, with TCP 22 and the original enabled inbound allow action preserved. From the authorised peer, TCP 22 connectivity and non-interactive SSH hostname execution succeeded.
+
+**Verification boundary:** This verifies the dedicated OpenSSH rule and permitted-source regression test, not exclusive network access. Overlapping Tailscale-In rules remain enabled; application/package rules with ambiguous filters have not been fully resolved. No unauthorised-source negative test or firewall backup restore test has been performed. Tailnet grants must be reviewed and tested before claiming peer-exclusive SSH access.
+
+**Next action:** Inspect the current Tailnet policy, preserve required access and replace any overlapping broad permissions with tested least-privilege grants. Then apply corresponding SSH and firewall hardening on the ThinkPad, confirm recovery/power settings and proceed to remote desktop, SFTP and VS Code Remote SSH. The original core milestone remains Dec 15 and final acceptance Dec 22; remaining work should be prioritised against the Dec 23 deadline.
 
 ### 2026-12-12 to 2026-12-13 — ML Server SSH Authentication Hardening
 
