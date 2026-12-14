@@ -126,7 +126,9 @@ Restricted the existing OpenSSH-Server-In-TCP rule in PersistentStore to the Pri
 
 **Verification boundary:** This verifies the dedicated OpenSSH rule and permitted-source regression test, not exclusive network access. Overlapping Tailscale-In rules remain enabled; application/package rules with ambiguous filters have not been fully resolved. No unauthorised-source negative test or firewall backup restore test has been performed. Tailnet grants must be reviewed and tested before claiming peer-exclusive SSH access.
 
-**Next action:** Inspect the current Tailnet policy, preserve required access and replace any overlapping broad permissions with tested least-privilege grants. Then apply corresponding SSH and firewall hardening on the ThinkPad, confirm recovery/power settings and proceed to remote desktop, SFTP and VS Code Remote SSH. The original core milestone remains Dec 15 and final acceptance Dec 22; remaining work should be prioritised against the Dec 23 deadline.
+**Tailnet policy decision:** The admin console screenshot confirms an allow-all grant (`src: ["*"]`, `dst: ["*"]`, `ip: ["*"]`). The user could not locate the JSON editor and explicitly chose to retain the current policy temporarily. No Tailnet policy changes were made. Device-level least-privilege enforcement and unauthorised-source testing remain pending; do not treat the dedicated Windows Firewall rule as exclusive SSH access.
+
+**Revised next action:** Complete the ThinkPad SSH authentication and dedicated firewall rule checks first, then prioritise SFTP (Dec 15), VS Code Remote SSH (Dec 16), native RDP on Windows Pro (Dec 17), a Windows Home remote desktop alternative (Dec 18), and power/restart validation (Dec 19). Assess authorised subnet routing and exit node on Dec 20, mobile access and best-effort P2P/Wake-on-LAN on Dec 21, and return to Tailnet least-privilege policy and final acceptance on Dec 22. These are revised planning targets, not verified completions. The Dec 23 deadline remains unchanged.
 
 ### 2026-12-12 to 2026-12-13 — ML Server SSH Authentication Hardening
 
