@@ -1,8 +1,8 @@
 # Windows Remote Development & Tailscale Setup Guide
 
 **Project:** textChatboxML  
-**Version:** v0.5  
-**Last updated:** 2026-12-13  
+**Version:** v0.6  
+**Last updated:** 2026-12-14  
 **Status:** Work in Progress
 
 ---
@@ -954,6 +954,9 @@ Get-WinEvent `
 - [ ] Working fallback access retained.
 - [ ] SSH server configuration backup and syntax validated.
 - [ ] Public-key-only SSH policy and positive/negative login tests verified.
+- [ ] Firewall policy backed up and overlapping allow rules reviewed.
+- [ ] Dedicated SSH firewall rule restricted and authorised-source connectivity verified.
+- [ ] Tailnet policy and unauthorised-source access tested.
 - [ ] SSH Agent automatic startup and fingerprints verified.
 - [ ] Host aliases and non-interactive Agent-backed login verified.
 - [ ] Unattended mode and sign-out access verified on each target.
@@ -969,7 +972,7 @@ The following table tracks configuration modules and their verification status.
 |---|---|---|
 | 14 | SSH Agent & Passphrase Management | Verified on both devices |
 | 15 | SSH Config & Host Aliases | Verified on both devices |
-| 16 | Firewall & Tailnet Access Control | ML-Server SSH authentication verified; firewall and Tailnet pending |
+| 16 | Firewall & Tailnet Access Control | ML-Server SSH policy and dedicated firewall rule verified; Tailnet and reverse host pending |
 | 17 | Unattended Access & Automatic Startup | ML-Server sign-out verified; second device pending confirmation |
 | 18 | Remote Restart & Recovery | Procedure documented; final acceptance pending |
 | 19 | Remote Desktop | Pending |
@@ -1205,7 +1208,68 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-**Do not proceed to firewall changes until the authentication tests succeed.** Firewall scope and Tailnet access policy changes remain pending.
+**Do not proceed to firewall changes until the authentication tests succeed.**
+
+### 16.6 Firewall Policy Inspection & Backup
+
+On the target server, use **local elevated PowerShell**.
+
+```powershell
+Get-NetFirewallProfile -PolicyStore ActiveStore |
+    Select-Object Name,Enabled,DefaultInboundAction,DefaultOutboundAction
+
+$fwBackup = "$env:USERPROFILE\firewall-backup-$(Get-Date -Format 'yyyyMMdd-HHmmss').wfw"
+netsh advfirewall export "$fwBackup"
+Get-Item $fwBackup | Select-Object Name,Length,LastWriteTime
+```
+
+Confirm that the backup exists. Inspect active inbound allow rules and their port, application, service, address and interface filters. Include TCP 22, Any ports and port ranges containing 22. For a complete review, account for application/package identity and other effective policy conditions.
+
+```powershell
+Get-NetFirewallRule -PolicyStore ActiveStore -Enabled True -Direction Inbound -Action Allow |
+    Where-Object { $_.DisplayName -eq 'Tailscale-In' -or $_.Name -eq 'OpenSSH-Server-In-TCP' } |
+    ForEach-Object {
+        $_ | Select-Object Name,DisplayName,Profile,Action
+        $_ | Get-NetFirewallPortFilter
+        $_ | Get-NetFirewallApplicationFilter
+        $_ | Get-NetFirewallServiceFilter
+        $_ | Get-NetFirewallAddressFilter
+        $_ | Get-NetFirewallInterfaceFilter
+    }
+```
+
+**Overlapping allow rules may independently permit the same traffic.** On the tested ML-Server, Tailscale-In rules allow traffic to the local Tailscale IPv4 and IPv6 addresses without a port restriction. Preserve these rules; restrict Tailnet traffic through the central access policy.
+
+### 16.7 OpenSSH Firewall Rule Restriction
+
+Confirm the actual interface name, authorised peer address and existing rule profile before applying this example on ML-Server.
+
+```powershell
+Set-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -PolicyStore PersistentStore -Profile Private -InterfaceAlias "Tailscale" -RemoteAddress "100.64.0.10"
+
+$rule = Get-NetFirewallRule -PolicyStore ActiveStore -Name "OpenSSH-Server-In-TCP"
+$rule | Select-Object Name,Enabled,Direction,Action,Profile
+$rule | Get-NetFirewallAddressFilter | Select-Object LocalAddress,RemoteAddress
+$rule | Get-NetFirewallInterfaceFilter | Select-Object InterfaceAlias
+$rule | Get-NetFirewallPortFilter | Select-Object Protocol,LocalPort
+```
+
+From Dev-Laptop:
+
+```powershell
+Test-NetConnection 100.64.0.20 -Port 22
+ssh -o BatchMode=yes ml-server hostname
+```
+
+Confirm TCP success and the expected hostname. The ML-Server rule modification and authorised-source regression test have been verified. **This does not prove that other Tailnet nodes are blocked:** overlapping Tailscale-In rules remain active. Unauthorised-source testing and central access-policy enforcement are pending.
+
+If access fails, restore the original rule settings from local elevated PowerShell. The following values apply to the original rule inspected in this project; use the actual original values on other devices.
+
+```powershell
+Set-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -PolicyStore PersistentStore -Profile Private -InterfaceAlias Any -RemoteAddress Any
+```
+
+The exported firewall backup is retained for broader recovery if necessary; restoration has not been tested.
 
 ---
 
@@ -1317,6 +1381,7 @@ tailscale netcheck
 | v0.3 | 2026-12-07 | Added AI-assisted documentation guidelines for consistent future updates. |
 | v0.4 | 2026-12-12 | Added SSH Agent, host aliases, unattended access, restart tests and read-only security inspection. |
 | v0.5 | 2026-12-13 | Added verified ML-Server SSH authentication policy, backup, effective configuration checks, acceptance tests and recovery. |
+| v0.6 | 2026-12-14 | Added firewall inspection, backup, overlapping-rule findings, verified dedicated OpenSSH rule restriction and recovery instructions. |
 
 ---
 
