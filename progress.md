@@ -55,10 +55,13 @@ Open-source libraries, pretrained models, and public datasets may be used.
 
 - [x] Restrict ML server dedicated OpenSSH firewall rule and verify authorised SSH connectivity.
 
+- [x] Verify ThinkPad live public-key-only SSH authentication and password rejection; verify bidirectional connectivity (latest reverse regression user-reported).
+
 ### In Progress
 
 - [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
-- [ ] Harden ThinkPad SSH authentication and its dedicated firewall rule; complete both hosts' effective access-policy review, Tailnet grants and unauthorised-source tests.
+- [ ] Confirm ThinkPad dedicated firewall rule in ActiveStore; complete both hosts' effective access-policy review, Tailnet grants and unauthorised-source tests.
+- [ ] Verify bidirectional SFTP file transfer and file integrity.
 - [ ] Complete remote development using VS Code Remote SSH.
 
 ### Not Started
@@ -117,6 +120,14 @@ PyTorch and the ML development environment have not yet been configured.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-14 — ThinkPad SSH Authentication & Bidirectional Regression
+
+**Completed and verified:** Inspected the ThinkPad SSH configuration, account-specific effective settings, administrator authorisation-file ACL and client private-key ACL. Created an SSH configuration backup with matching SHA256 hashes, exported a firewall policy backup (352,256 bytes), and verified the original configuration syntax. Both live SSH authentication tests succeeded: Agent-backed public-key login returned the expected hostname with exit status 0, while a password-only attempt was rejected with Permission denied (publickey). Both devices now advertise publickey only.
+
+**Firewall and regression:** The ThinkPad's original OpenSSH rule was Private, TCP 22, with unrestricted remote addresses and interfaces; Tailscale is Private and the observed physical Wi-Fi is Public. The prescribed symmetric rule restriction is pending final ActiveStore address/interface output. ThinkPad-to-ML-server TCP 22 and non-interactive SSH succeeded in the latest transcript; the reverse direction was reported successful by the user. This does not establish exclusive source access. The user explicitly retained the Tailnet allow-all policy for now.
+
+**Next action:** Confirm the ThinkPad effective firewall filters and proceed with bidirectional SFTP upload/download and SHA256 integrity checks using disposable test files, followed by VS Code Remote SSH. Tailnet least-privilege enforcement, independent account/forwarding negative tests, and full unattended recovery acceptance remain pending.
 
 ### 2026-12-14 — ML Server Firewall Rule Hardening
 
