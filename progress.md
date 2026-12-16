@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-16
 
 ## 1. Project Objective
 
@@ -56,12 +56,12 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - [x] Restrict ML server dedicated OpenSSH firewall rule and verify authorised SSH connectivity.
 
 - [x] Verify ThinkPad live public-key-only SSH authentication and password rejection; verify bidirectional connectivity (latest reverse regression user-reported).
+- [x] Verify bidirectional SFTP sessions, upload/download, remote file/directory operations and SHA-256 integrity on both devices.
 
 ### In Progress
 
 - [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
 - [ ] Confirm ThinkPad dedicated firewall rule in ActiveStore; complete both hosts' effective access-policy review, Tailnet grants and unauthorised-source tests.
-- [ ] Verify bidirectional SFTP file transfer and file integrity.
 - [ ] Complete remote development using VS Code Remote SSH.
 
 ### Not Started
@@ -84,7 +84,7 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - RAM: 24GB.
 - OS: Windows 11 Home.
 - Network: Tailscale.
-- Remote access: bidirectional Agent-backed public-key login verified. ML server now requires public-key authentication; password-only login rejected in a live test. ThinkPad server hardening remains pending.
+- Remote access: bidirectional Agent-backed public-key login verified. ML server now requires public-key authentication; password-only login rejected in a live test. ThinkPad live public-key-only authentication has also been verified; final dedicated firewall filters and Tailnet access-policy acceptance remain pending.
 - Python: 3.13.7; Git: 2.51.0.windows.2.
 - Tailscale unattended mode confirmed; SSH after Windows sign-out verified. Reboot-following connectivity and Agent operation observed, with exact pre-login/no-reload conditions pending explicit confirmation. CUDA computation remains unverified.
 
@@ -120,6 +120,18 @@ PyTorch and the ML development environment have not yet been configured.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-14 to 2026-12-16 — SFTP File Transfer & Integrity Verification
+
+**Completed and verified:** Established SFTP sessions from both devices using their respective SSH host aliases. Uploaded a 31-byte text file from the ThinkPad to the ML server and downloaded a 29-byte text file in the opposite direction. Both remote and local directory listings confirmed both files. From the ML server, created a disposable remote directory on the ThinkPad, uploaded and renamed a test file, listed the renamed file, and removed the test file and directory.
+
+**Integrity acceptance:** Computed SHA-256 hashes on both hosts. Each of the two test files had an identical full hash on both devices; both transfers passed the integrity check. Final matching output was supplied on Dec 16.
+
+**Troubleshooting:** An initial SFTP attempt used the client alias belonging to the other device and failed hostname resolution. Using the correct reverse alias restored access. No DNS or SSH configuration change was necessary.
+
+**Verification boundary:** Basic bidirectional SFTP access, file transfer and file management are verified. Large-file performance, interrupted-transfer recovery, restricted-directory access and unauthorised-source enforcement have not been tested. The dedicated ThinkPad firewall rule still requires final ActiveStore evidence; Tailnet policy remains allow-all by the user's decision.
+
+**Next action:** Configure VS Code Remote SSH on the ThinkPad, connect to the Windows ML server and verify a remote terminal, project-folder access, a disposable file edit and remote Python/GPU diagnostics. Do not mark VS Code Remote SSH complete until tested. Continue with the revised remote desktop and recovery schedule; the Dec 23 infrastructure deadline is unchanged.
 
 ### 2026-12-14 — ThinkPad SSH Authentication & Bidirectional Regression
 
