@@ -57,12 +57,13 @@ Open-source libraries, pretrained models, and public datasets may be used.
 
 - [x] Verify ThinkPad live public-key-only SSH authentication and password rejection; verify bidirectional connectivity (latest reverse regression user-reported).
 - [x] Verify bidirectional SFTP sessions, upload/download, remote file/directory operations and SHA-256 integrity on both devices.
+- [x] Configure VS Code Remote SSH from ThinkPad to ML server; verify remote terminal, disposable file creation/editing and Python execution.
 
 ### In Progress
 
 - [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
 - [ ] Confirm ThinkPad dedicated firewall rule in ActiveStore; complete both hosts' effective access-policy review, Tailnet grants and unauthorised-source tests.
-- [ ] Complete remote development using VS Code Remote SSH.
+- [ ] Configure and verify native RDP to the Windows Pro ThinkPad and a supported remote desktop solution for the Windows Home ML server.
 
 ### Not Started
 
@@ -116,10 +117,22 @@ PyTorch and the ML development environment have not yet been configured.
 1. Practise Python-style lists, nested arrays, dictionaries (if supported), and hash-table fundamentals in The Farmer Was Replaced. Implement a list-based hash table if native dictionaries are unavailable or to understand hashing and collision handling.
 2. Commit and push the locally tested rule-based chatbot changes.
 3. Resume Week 2, Lesson 3: store conversation history as a list of role/content dictionaries, pass history into `generate_response`, retrieve the latest user name, and implement `history` and `clear` commands. This task has not been started.
-4. Prioritise the remote infrastructure sprint: inspect and harden SSH server/account/file permissions, Windows Firewall and Tailnet access policies while preserving recovery access; confirm unattended reboot/key persistence conditions and power settings. Then configure remote desktop, SFTP and VS Code Remote SSH, followed by P2P investigation, authorised subnet routing, exit node, mobile access and Wake-on-LAN feasibility.
+4. Prioritise the remote infrastructure sprint: inspect and harden SSH server/account/file permissions, Windows Firewall and Tailnet access policies while preserving recovery access; confirm unattended reboot/key persistence conditions and power settings. SFTP and VS Code Remote SSH are now verified; proceed with native RDP on Windows Pro and a supported remote desktop solution for Windows Home, followed by P2P investigation, authorised subnet routing, exit node, mobile access and Wake-on-LAN feasibility.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-16 — VS Code Remote SSH & Remote Python Execution
+
+**Completed and verified:** On the ThinkPad, confirmed VS Code 1.148.0, OpenSSH 9.5 and Remote - SSH 0.128.0. Existing public-key SSH access through the ML server alias succeeded. Connected through the Remote - SSH extension, selected Windows as the target platform, and observed VS Code Server deployment followed by the connected SSH status.
+
+Opened a remote PowerShell terminal and confirmed the ML server hostname, Windows account, user profile and working directory. Python 3.13.7 and Git 2.51.0.windows.2 were available remotely. NVIDIA diagnostics reported the RTX 4060 Laptop GPU, 8188 MiB total VRAM, 404 MiB in use, 35°C, 2 W and 0% utilisation (single observation); CUDA UMD version 13.5 was reported by the driver. This is hardware detection, not a CUDA or PyTorch computation test.
+
+**Remote file and execution acceptance:** Opened the remote SFTP test directory and created a disposable Python script in VS Code. Executed the script with the remote Python interpreter; it reported the ML server hostname, executable, working directory and script location as expected. An independent SSH command calculated SHA-256 for the saved remote script. The visible hash prefix matched the remote VS Code terminal's hash; the first output was truncated, so full hash equality for this script was not established. This does not affect the verified remote file creation and execution. Full SHA-256 acceptance for the earlier SFTP test files remains verified.
+
+**Verification boundary:** ThinkPad-to-ML-server remote development is verified using a disposable script. Reverse VS Code Remote SSH, formal project-folder edits, Python environment isolation, remote extension installation and actual GPU computation have not yet been tested. Tailnet least-privilege policy and final reboot/power acceptance remain pending.
+
+**Next action:** Configure native RDP to the Windows 11 Pro ThinkPad from the ML server, keeping NLA and appropriate Windows Firewall protections. Then select a supported remote desktop alternative for the Windows Home host. Preserve the Dec 23 infrastructure deadline and the separate long-term ML learning plan.
 
 ### 2026-12-14 to 2026-12-16 — SFTP File Transfer & Integrity Verification
 
