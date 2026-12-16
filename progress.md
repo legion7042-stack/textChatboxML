@@ -58,12 +58,16 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - [x] Verify ThinkPad live public-key-only SSH authentication and password rejection; verify bidirectional connectivity (latest reverse regression user-reported).
 - [x] Verify bidirectional SFTP sessions, upload/download, remote file/directory operations and SHA-256 integrity on both devices.
 - [x] Configure VS Code Remote SSH from ThinkPad to ML server; verify remote terminal, disposable file creation/editing and Python execution.
+- [x] Join an authorised iPhone to the existing Tailnet and verify Tailscale ping from the ML server.
+- [x] Configure and verify ML server AC-powered sleep, unattended sleep timeout, display timeout and lid-close settings.
 
 ### In Progress
 
 - [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
 - [ ] Confirm ThinkPad dedicated firewall rule in ActiveStore; complete both hosts' effective access-policy review, Tailnet grants and unauthorised-source tests.
 - [ ] Configure and verify native RDP to the Windows Pro ThinkPad and a supported remote desktop solution for the Windows Home ML server.
+- [ ] Verify overnight ML server availability while locked and plugged in; test SSH/Remote SSH after extended idle and check explicit reboot recovery.
+- [ ] Confirm mobile access over cellular data; configure an independent mobile SSH key and test SSH/SFTP with appropriate access controls.
 
 ### Not Started
 
@@ -121,6 +125,18 @@ PyTorch and the ML development environment have not yet been configured.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-16 — ML Server Power Management & Mobile Tailnet Integration
+
+**Trigger:** The user observed that Tailscale and VS Code Remote SSH were unreachable while the ML server appeared to be in standby. Pressing the physical power button restored the server's online status in the mobile app. This supports the sleep-related explanation but no corresponding event-log evidence was collected.
+
+**Power configuration verified:** The ML server supports S3 sleep, S4 hibernation and Fast Startup; S0 Modern Standby and hybrid sleep are unavailable. The active Balanced plan was configured to prevent idle sleep on AC, prevent unattended idle sleep after an unattended wake, turn off the display after five minutes and take no action on lid closure. The initial unattended timeout alias failed; setting GUID `7bc4a2f9-d8fc-4469-b07b-33eb785aaca0` succeeded with exit status 0. The local alias is `UNATTENDSLEEP`. Readback confirmed AC sleep and unattended sleep timeouts of 0 seconds, display timeout of 300 seconds and lid action 0. Battery settings were not modified: normal sleep 600 seconds, unattended sleep 120 seconds, display timeout 180 seconds and lid-close sleep. The existing power-button sleep action and three-hour hibernate-after-sleep setting were retained on both AC and DC.
+
+**Mobile connectivity verified:** Installed Tailscale on an authorised iPhone, joined the existing Tailnet and confirmed the connected device listing. The ML server received ten of ten Tailscale ping replies via London DERP (77–400 ms; mean 140.7 ms). Direct P2P was not established and the cellular-only condition was not explicitly confirmed. Exit node remains unselected; no mobile SSH key, service-level access or mobile remote desktop has been configured.
+
+**Verification boundary:** Power settings have been read back but extended idle, overnight, lid-close and explicit post-reboot availability tests remain pending. No claim of uninterrupted availability or protection from power failure, automatic restart or network outage is made. Mobile SSH/SFTP authorisation, cellular testing and least-privilege Tailnet access remain pending. No new account identifiers or network addresses are recorded.
+
+**Next action:** Leave the ML server connected to power and locked overnight with adequate ventilation. Confirm availability from the mobile client and test TCP 22, SSH and VS Code Remote SSH from the ThinkPad the following day. Continue with mobile SSH setup and native RDP as planned; retain Dec 23 as the infrastructure target.
 
 ### 2026-12-16 — VS Code Remote SSH & Remote Python Execution
 
