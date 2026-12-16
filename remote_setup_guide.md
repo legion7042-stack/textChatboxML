@@ -1,7 +1,7 @@
 # Windows Remote Development & Tailscale Setup Guide
 
 **Project:** textChatboxML  
-**Version:** v0.7  
+**Version:** v0.8  
 **Last updated:** 2026-12-16  
 **Status:** Work in Progress
 
@@ -963,6 +963,8 @@ Get-WinEvent `
 - [ ] Pre-login reboot recovery and post-reboot Agent persistence verified.
 - [ ] SFTP connection, upload, download and remote file/directory operations verified.
 - [ ] SHA-256 hashes of transferred files match on both devices.
+- [ ] VS Code Remote SSH connection and remote terminal verified.
+- [ ] Disposable remote file creation, editing and Python execution verified.
 
 ---
 
@@ -979,7 +981,7 @@ The following table tracks configuration modules and their verification status.
 | 18 | Remote Restart & Recovery | Procedure documented; final acceptance pending |
 | 19 | Remote Desktop | Pending |
 | 20 | SFTP File Transfer | Verified on both devices; SHA-256 integrity confirmed |
-| 21 | VS Code Remote SSH | Pending |
+| 21 | VS Code Remote SSH | Dev-Laptop to ML-Server verified; remote Python execution confirmed |
 | 22 | Direct P2P Connectivity | Pending |
 | 23 | Subnet Routing | Pending |
 | 24 | Exit Node Configuration | Pending |
@@ -1458,6 +1460,82 @@ Compare each filename's full SHA-256 hash against its original value and its cop
 
 ---
 
+## 21. VS Code Remote SSH
+
+### 21.1 Client Preparation
+
+On Dev-Laptop, verify the local development tools and existing SSH alias.
+
+```powershell
+code --version
+Get-Command ssh
+ssh -o BatchMode=yes ml-server hostname
+code --list-extensions
+code --install-extension ms-vscode-remote.remote-ssh
+```
+
+**Verify successful public-key SSH access before connecting.** If the extension is already installed, no forced update is required. Preserve the server's permitted TCP forwarding configuration.
+
+### 21.2 Remote Connection
+
+In VS Code on Dev-Laptop, open the Command Palette (Ctrl+Shift+P), select **Remote-SSH: Connect to Host...**, and select `ml-server`. Choose **Windows** if prompted for the remote platform.
+
+Allow the extension to download and install VS Code Server on the target device. Confirm that the VS Code status bar displays `SSH: ml-server`. If deployment fails or stalls, inspect **Remote-SSH: Show Log** before changing the working SSH configuration.
+
+### 21.3 Remote Terminal Verification
+
+In the connected VS Code window, select Terminal > New Terminal and use PowerShell.
+
+```powershell
+hostname
+whoami
+$env:USERPROFILE
+Get-Location
+python --version
+git --version
+nvidia-smi
+```
+
+Confirm the target identity, Python interpreter and Git version. Run `nvidia-smi` on NVIDIA-equipped targets only. GPU detection does not verify CUDA Toolkit installation or GPU computation.
+
+### 21.4 Remote File Editing & Python Execution
+
+In the connected VS Code window, select File > Open Folder and open the target user's `sftp-test` directory from Section 20. Verify the expected test files. Create a new disposable file named `remote_test.py`, choosing a different filename if one already exists.
+
+```python
+import socket
+import sys
+import os
+from pathlib import Path
+
+print("Remote development test")
+print("Hostname:", socket.gethostname())
+print("Python executable:", sys.executable)
+print("Working directory:", os.getcwd())
+print("Script location:", Path(__file__).resolve())
+```
+
+Save the file and run the following in the remote PowerShell terminal.
+
+```powershell
+Set-Location "$env:USERPROFILE\sftp-test"
+Get-ChildItem
+python .\remote_test.py
+Get-FileHash .\remote_test.py -Algorithm SHA256 | Format-List
+```
+
+Confirm the expected remote hostname, Python executable, working directory and script path. From an independent local PowerShell session on Dev-Laptop, check the same saved file using SSH. Substitute the target account and path.
+
+```powershell
+ssh ml-server 'powershell -NoProfile -Command "Get-FileHash C:\Users\serveruser\sftp-test\remote_test.py -Algorithm SHA256 | Format-List"'
+```
+
+Compare the complete SHA-256 values rather than truncated table output.
+
+**Verified on the project devices:** Dev-Laptop to ML-Server Remote SSH connection, remote terminal, remote file creation and Python execution. The independent SSH hash check succeeded and the visible prefix matched; complete equality for this script requires untruncated output from both terminals. Actual project edits, reverse Remote SSH and CUDA computation remain separate tests.
+
+---
+
 ## References
 
 - [Microsoft Learn — OpenSSH Installation](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)
@@ -1467,6 +1545,7 @@ Compare each filename's full SHA-256 hash against its original value and its cop
 - [Python Documentation](https://docs.python.org/3/)
 - [Git Documentation](https://git-scm.com/doc)
 - [Visual Studio Code Documentation](https://code.visualstudio.com/docs)
+- [Visual Studio Code — Remote Development using SSH](https://code.visualstudio.com/docs/remote/ssh)
 
 ---
 
@@ -1481,6 +1560,7 @@ Compare each filename's full SHA-256 hash against its original value and its cop
 | v0.5 | 2026-12-13 | Added verified ML-Server SSH authentication policy, backup, effective configuration checks, acceptance tests and recovery. |
 | v0.6 | 2026-12-14 | Added firewall inspection, backup, overlapping-rule findings, verified dedicated OpenSSH rule restriction and recovery instructions. |
 | v0.7 | 2026-12-16 | Added verified SFTP file transfer, remote file management and SHA-256 integrity checks; updated reverse SSH authentication status. |
+| v0.8 | 2026-12-16 | Added verified VS Code Remote SSH deployment, remote terminal, file editing and Python execution. |
 
 ---
 
