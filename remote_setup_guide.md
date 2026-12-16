@@ -1,7 +1,7 @@
 # Windows Remote Development & Tailscale Setup Guide
 
 **Project:** textChatboxML  
-**Version:** v0.8  
+**Version:** v0.9  
 **Last updated:** 2026-12-16  
 **Status:** Work in Progress
 
@@ -965,6 +965,9 @@ Get-WinEvent `
 - [ ] SHA-256 hashes of transferred files match on both devices.
 - [ ] VS Code Remote SSH connection and remote terminal verified.
 - [ ] Disposable remote file creation, editing and Python execution verified.
+- [ ] Mobile client enrolled and Tailnet ping verified.
+- [ ] ML-Server AC power settings read back and verified.
+- [ ] Extended idle and cross-network remote availability verified.
 
 ---
 
@@ -985,8 +988,8 @@ The following table tracks configuration modules and their verification status.
 | 22 | Direct P2P Connectivity | Pending |
 | 23 | Subnet Routing | Pending |
 | 24 | Exit Node Configuration | Pending |
-| 25 | Mobile Device Integration | Pending |
-| 26 | Wake-on-LAN & Power Management | Pending |
+| 25 | Mobile Device Integration | iOS enrolment and ML-Server-to-mobile Tailscale ping verified; cellular and service-level access pending |
+| 26 | Wake-on-LAN & Power Management | ML-Server AC power settings verified; overnight, reboot, lid-close and Wake-on-LAN acceptance pending |
 | 27 | Final Acceptance Testing | Pending |
 | 28 | Remote ML & CUDA Environment | Pending |
 
@@ -1536,6 +1539,93 @@ Compare the complete SHA-256 values rather than truncated table output.
 
 ---
 
+## 25. Mobile Device Integration
+
+### 25.1 Tailnet Enrolment
+
+Install Tailscale on the authorised mobile device from the platform's official app store. Sign in using an account authorised for the target Tailnet and approve the VPN configuration. Confirm the connected state and the device's assigned Tailscale address. Leave Exit Node unselected unless Section 24 has been configured and tested.
+
+### 25.2 Connectivity Verification
+
+On ML-Server, use PowerShell. Substitute the actual mobile client's Tailscale address.
+
+```powershell
+tailscale status
+tailscale ping 100.64.0.30
+```
+
+Confirm replies from the mobile device. A DERP relay path is acceptable; the message `direct connection not established` does not indicate failed communication if ping replies were received.
+
+Repeat while the phone uses cellular data with Wi-Fi disabled. Keep Tailscale connected. **iOS enrolment and ML-Server-to-mobile Tailscale ping have been verified. The cellular-only condition, mobile SSH/SFTP and remote desktop remain pending.** A connected device listing or successful Tailscale ping does not establish application-level access. Generate an independent mobile SSH identity and review the Tailnet and host firewall policies before authorising access. Never copy existing private keys between devices.
+
+---
+
+## 26. Wake-on-LAN & Power Management
+
+### 26.1 Inspect Supported Power States
+
+On the intended always-on Windows host, use local elevated PowerShell.
+
+```powershell
+hostname
+powercfg /a
+powercfg /getactivescheme
+powercfg /qh SCHEME_CURRENT SUB_SLEEP
+powercfg /qh SCHEME_CURRENT SUB_BUTTONS
+powercfg /query SCHEME_CURRENT SUB_VIDEO
+```
+
+Record the original values for recovery before making changes. The tested ML-Server supports S3 sleep and hibernation, but not S0 Modern Standby or hybrid sleep.
+
+### 26.2 AC-Powered Operation
+
+**Keep the device on external power with adequate ventilation.** Change the active power plan's AC settings only. Retain battery safeguards and manual sleep/hibernate controls.
+
+```powershell
+powercfg /change standby-timeout-ac 0
+powercfg /change monitor-timeout-ac 5
+powercfg /setacvalueindex SCHEME_CURRENT SUB_SLEEP 7bc4a2f9-d8fc-4469-b07b-33eb785aaca0 0
+$LASTEXITCODE
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+powercfg /setactive SCHEME_CURRENT
+```
+
+The GUID selects the unattended idle sleep timeout. The alias `UNATTENDTIMEOUT` was rejected on the tested system; its local alias is `UNATTENDSLEEP`. The GUID-based command succeeded. Lid-close action is optional for hosts that must remain running when closed; keep cooling vents unobstructed and prefer an open lid for sustained GPU workloads where appropriate.
+
+### 26.3 Readback & Acceptance
+
+```powershell
+powercfg /qh SCHEME_CURRENT SUB_SLEEP
+powercfg /qh SCHEME_CURRENT SUB_BUTTONS
+powercfg /query SCHEME_CURRENT SUB_VIDEO
+```
+
+| Setting | Expected AC index | Meaning |
+|---|---|---|
+| STANDBYIDLE | 0x00000000 | Never automatically sleep due to idle time |
+| Unattended idle timeout | 0x00000000 | Never automatically sleep due to this unattended timeout |
+| VIDEOIDLE | 0x0000012c | Turn off the display after 300 seconds |
+| LIDACTION | 0x00000000 | Do nothing when the lid closes |
+
+These four AC settings were verified on the ML-Server Balanced plan. Battery settings, the power-button sleep action and the existing hibernate-after-sleep timeout were preserved.
+
+Lock the server with Win+L, leave it plugged in, and allow the display to turn off. From another authorised device, verify availability after extended idle using:
+
+```powershell
+tailscale status
+tailscale ping 100.64.0.20
+Test-NetConnection 100.64.0.20 -Port 22
+ssh -o BatchMode=yes ml-server hostname
+```
+
+Repeat after an overnight interval and verify VS Code Remote SSH reconnection. Test lid closure separately if required. These runtime checks are pending; settings readback alone does not prove continuous availability. If the server becomes unreachable, distinguish sleep, power loss, network failure and service failure before changing authentication settings. Restore prior power values if the server is returned to portable use.
+
+### 26.4 Wake-on-LAN
+
+**Pending:** Assess firmware, network adapter, local network authorisation and supported power states. Do not assume a sleeping or powered-off Tailscale node can receive a wake packet directly. Wake-on-LAN remains a separate best-effort investigation.
+
+---
+
 ## References
 
 - [Microsoft Learn — OpenSSH Installation](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)
@@ -1546,6 +1636,9 @@ Compare the complete SHA-256 values rather than truncated table output.
 - [Git Documentation](https://git-scm.com/doc)
 - [Visual Studio Code Documentation](https://code.visualstudio.com/docs)
 - [Visual Studio Code — Remote Development using SSH](https://code.visualstudio.com/docs/remote/ssh)
+- [Microsoft Learn — Powercfg Command-Line Options](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options)
+- [Microsoft Learn — Sleep Unattended Idle Timeout](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/sleep-settings-sleep-unattended-idle-timeout)
+- [Tailscale — Install on iOS](https://tailscale.com/docs/install/ios)
 
 ---
 
@@ -1561,6 +1654,7 @@ Compare the complete SHA-256 values rather than truncated table output.
 | v0.6 | 2026-12-14 | Added firewall inspection, backup, overlapping-rule findings, verified dedicated OpenSSH rule restriction and recovery instructions. |
 | v0.7 | 2026-12-16 | Added verified SFTP file transfer, remote file management and SHA-256 integrity checks; updated reverse SSH authentication status. |
 | v0.8 | 2026-12-16 | Added verified VS Code Remote SSH deployment, remote terminal, file editing and Python execution. |
+| v0.9 | 2026-12-16 | Added verified iOS Tailnet enrolment, Tailscale ping and AC power configuration; documented extended-idle acceptance and remaining limitations. |
 
 ---
 
