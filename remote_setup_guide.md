@@ -1,8 +1,8 @@
 # Windows Remote Development & Tailscale Setup Guide
 
 **Project:** textChatboxML  
-**Version:** v0.6  
-**Last updated:** 2026-12-14  
+**Version:** v0.7  
+**Last updated:** 2026-12-16  
 **Status:** Work in Progress
 
 ---
@@ -961,6 +961,8 @@ Get-WinEvent `
 - [ ] Host aliases and non-interactive Agent-backed login verified.
 - [ ] Unattended mode and sign-out access verified on each target.
 - [ ] Pre-login reboot recovery and post-reboot Agent persistence verified.
+- [ ] SFTP connection, upload, download and remote file/directory operations verified.
+- [ ] SHA-256 hashes of transferred files match on both devices.
 
 ---
 
@@ -972,11 +974,11 @@ The following table tracks configuration modules and their verification status.
 |---|---|---|
 | 14 | SSH Agent & Passphrase Management | Verified on both devices |
 | 15 | SSH Config & Host Aliases | Verified on both devices |
-| 16 | Firewall & Tailnet Access Control | ML-Server SSH policy and dedicated firewall rule verified; Tailnet and reverse host pending |
+| 16 | Firewall & Tailnet Access Control | Public-key-only login verified on both devices; ML-Server dedicated firewall rule verified; Dev-Laptop firewall evidence and Tailnet acceptance pending |
 | 17 | Unattended Access & Automatic Startup | ML-Server sign-out verified; second device pending confirmation |
 | 18 | Remote Restart & Recovery | Procedure documented; final acceptance pending |
 | 19 | Remote Desktop | Pending |
-| 20 | SFTP File Transfer | Pending |
+| 20 | SFTP File Transfer | Verified on both devices; SHA-256 integrity confirmed |
 | 21 | VS Code Remote SSH | Pending |
 | 22 | Direct P2P Connectivity | Pending |
 | 23 | Subnet Routing | Pending |
@@ -1194,7 +1196,7 @@ Authentications that can continue: publickey
 Permission denied (publickey).
 ```
 
-Both live tests have been verified on ML-Server. Account allowlist and forwarding enforcement have been checked in effective configuration but not independently tested at runtime. Repeat the procedure on Dev-Laptop using its own authorised account and reverse host alias.
+Both live tests have been verified on ML-Server and Dev-Laptop. Account allowlist and forwarding enforcement have been checked in effective configuration but not independently tested at runtime. Repeat the procedure on Dev-Laptop using its own authorised account and reverse host alias.
 
 ### 16.5 Recovery
 
@@ -1360,6 +1362,102 @@ tailscale netcheck
 
 ---
 
+## 20. SFTP File Transfer
+
+### 20.1 Test File Preparation
+
+**Verify public-key SSH access and the SFTP subsystem before testing.** On each device, open PowerShell and create a dedicated test directory and uniquely named disposable file.
+
+```powershell
+$testDir = "$env:USERPROFILE\sftp-test"
+New-Item -ItemType Directory -Path $testDir -Force
+$testFile = Join-Path $testDir "$(hostname)-test.txt"
+if (-not (Test-Path $testFile)) {
+    "File created on $(hostname)" | Set-Content $testFile
+}
+Get-ChildItem $testDir
+Get-FileHash $testFile -Algorithm SHA256
+Set-Location $testDir
+```
+
+Record the original filename and SHA-256 hash on each device. The examples below use the generic device names from Section 1.2; substitute the actual filenames.
+
+### 20.2 Upload & Download
+
+From Dev-Laptop, start SFTP using its configured SSH host alias.
+
+```powershell
+sftp ml-server
+```
+
+At the SFTP prompt, execute:
+
+```text
+cd sftp-test
+pwd
+lpwd
+ls
+lls
+put Dev-Laptop-test.txt
+get ML-Server-test.txt
+ls
+lls
+bye
+```
+
+| Command | Operation |
+|---|---|
+| `cd`, `pwd`, `ls` | Change, display and list the remote directory |
+| `lcd`, `lpwd`, `lls` | Change, display and list the local directory |
+| `put` | Upload a local file to the remote device |
+| `get` | Download a remote file to the local device |
+| `bye` | Close the SFTP session |
+
+Confirm that both transfers complete and both directories contain the two test files. **Use only disposable files; an existing destination file may be replaced.**
+
+### 20.3 Reverse Connection & Remote File Management
+
+From ML-Server, enter its local test directory and use the reverse SSH alias configured in Section 15.
+
+```powershell
+Set-Location "$env:USERPROFILE\sftp-test"
+sftp dev-laptop
+```
+
+At the SFTP prompt, use a new, empty disposable directory (choose another name if it already exists).
+
+```text
+cd sftp-test
+pwd
+lpwd
+ls
+mkdir remote-test
+put ML-Server-test.txt remote-test/upload.txt
+rename remote-test/upload.txt remote-test/renamed.txt
+ls remote-test
+rm remote-test/renamed.txt
+rmdir remote-test
+bye
+```
+
+**Delete only the test file and directory created for this exercise.** If an alias cannot be resolved, inspect the local SSH config and confirm that the alias belongs to the current client.
+
+### 20.4 SHA-256 Integrity Verification
+
+Run on both devices after completing the transfers.
+
+```powershell
+Get-ChildItem "$env:USERPROFILE\sftp-test" -File |
+    Get-FileHash -Algorithm SHA256 |
+    Format-List
+```
+
+Compare each filename's full SHA-256 hash against its original value and its copy on the other device.
+
+**Verified on both project devices:** SFTP sessions in both directions, upload/download, remote directory and file operations, and identical SHA-256 hashes for both test files. Large-file performance, interrupted transfers and unauthorised-source access require separate tests.
+
+---
+
 ## References
 
 - [Microsoft Learn — OpenSSH Installation](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)
@@ -1382,6 +1480,7 @@ tailscale netcheck
 | v0.4 | 2026-12-12 | Added SSH Agent, host aliases, unattended access, restart tests and read-only security inspection. |
 | v0.5 | 2026-12-13 | Added verified ML-Server SSH authentication policy, backup, effective configuration checks, acceptance tests and recovery. |
 | v0.6 | 2026-12-14 | Added firewall inspection, backup, overlapping-rule findings, verified dedicated OpenSSH rule restriction and recovery instructions. |
+| v0.7 | 2026-12-16 | Added verified SFTP file transfer, remote file management and SHA-256 integrity checks; updated reverse SSH authentication status. |
 
 ---
 
