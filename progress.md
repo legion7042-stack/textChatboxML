@@ -4,7 +4,7 @@
 **Repository:** https://github.com/legion7042-stack/textChatboxML  
 **Started:** November 2026  
 **Target completion:** June 2027  
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-24
 
 ## 1. Project Objective
 
@@ -60,14 +60,22 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - [x] Configure VS Code Remote SSH from ThinkPad to ML server; verify remote terminal, disposable file creation/editing and Python execution.
 - [x] Join an authorised iPhone to the existing Tailnet and verify Tailscale ping from the ML server.
 - [x] Configure and verify ML server AC-powered sleep, unattended sleep timeout, display timeout and lid-close settings.
+- [x] Diagnose overnight idle sleep and disable the AC hibernation timer while retaining battery-side protection settings.
+- [x] Enable and test BIOS Instant Boot and automatic Tailscale/exit-node recovery after external power attachment.
+- [x] Install RustDesk as an automatic system service and verify remote desktop control of the Windows Home ML server through Tailscale.
+- [x] Verify Tailscale exit-node routing on cellular and mobile-hotspot networks.
+- [x] Verify cross-network SSH public-key authentication, RustDesk remote control and exit-node routing.
+- [x] Confirm successful real-world overseas Tailscale connectivity and RustDesk remote control (user-reported on Dec 24).
 
 ### In Progress
 
 - [ ] Confirm both PCs' pre-login reboot recovery and post-reboot Agent key persistence under explicit test conditions; verify ThinkPad unattended settings and power management.
 - [ ] Confirm ThinkPad dedicated firewall rule in ActiveStore; complete both hosts' effective access-policy review, Tailnet grants and unauthorised-source tests.
-- [ ] Configure and verify native RDP to the Windows Pro ThinkPad and a supported remote desktop solution for the Windows Home ML server.
+- [ ] Review RustDesk access restrictions and verify explicit pre-login remote desktop recovery; native RDP to the Windows Pro ThinkPad remains optional and unconfigured.
 - [ ] Verify overnight ML server availability while locked and plugged in; test SSH/Remote SSH after extended idle and check explicit reboot recovery.
-- [ ] Confirm mobile access over cellular data; configure an independent mobile SSH key and test SSH/SFTP with appropriate access controls.
+- [ ] Configure an independent mobile SSH key and test SSH/SFTP with appropriate access controls; cellular exit-node routing is verified.
+- [ ] Investigate intermittent DISCO ping timeouts and optional Wake-on-LAN/direct P2P without disrupting working services.
+- [ ] Defer authorised subnet routing and an always-on Raspberry Pi management node to a subsequent infrastructure phase; confirm any newly invited device is enrolled in the intended tailnet.
 
 ### Not Started
 
@@ -87,11 +95,11 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU.
 - VRAM: 8GB.
 - RAM: 24GB.
-- OS: Windows 11 Home.
+- OS: Windows Home China edition (native RDP hosting unavailable; exact Windows release not reverified).
 - Network: Tailscale.
 - Remote access: bidirectional Agent-backed public-key login verified. ML server now requires public-key authentication; password-only login rejected in a live test. ThinkPad live public-key-only authentication has also been verified; final dedicated firewall filters and Tailnet access-policy acceptance remain pending.
 - Python: 3.13.7; Git: 2.51.0.windows.2.
-- Tailscale unattended mode confirmed; SSH after Windows sign-out verified. Reboot-following connectivity and Agent operation observed, with exact pre-login/no-reload conditions pending explicit confirmation. CUDA computation remains unverified.
+- Tailscale unattended mode confirmed; SSH after Windows sign-out verified. Automatic power-attachment startup and Tailscale/exit-node recovery tested. RustDesk, SSH and Tailscale services verified as running with automatic startup. Cross-network remote access verified; overseas remote desktop use confirmed by the user. Exact pre-login/no-reload conditions, sustained availability and CUDA computation remain pending.
 
 ### Portable Development Laptop
 
@@ -99,7 +107,7 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - CPU: Intel Core i5-1145G7.
 - RAM: 16GB.
 - SSD: 512GB.
-- OS: Windows 11 Pro.
+- OS: Windows Pro edition (exact Windows release not reverified).
 - Purchase date: 2026-11-16.
 - Delivered; Python 3.12.10, Git, VS Code and project clone configured.
 - Tailscale and OpenSSH Server installed; bidirectional Agent-backed SSH and host alias tested. Inbound and outbound connectivity observed in the reboot-test sequence; explicit reboot/no-reload/pre-login conditions and unattended configuration still need confirmation.
@@ -113,6 +121,7 @@ Open-source libraries, pretrained models, and public datasets may be used.
 - GitHub
 - Tailscale
 - Windows OpenSSH Server
+- RustDesk
 
 PyTorch and the ML development environment have not yet been configured.
 
@@ -121,10 +130,32 @@ PyTorch and the ML development environment have not yet been configured.
 1. Practise Python-style lists, nested arrays, dictionaries (if supported), and hash-table fundamentals in The Farmer Was Replaced. Implement a list-based hash table if native dictionaries are unavailable or to understand hashing and collision handling.
 2. Commit and push the locally tested rule-based chatbot changes.
 3. Resume Week 2, Lesson 3: store conversation history as a list of role/content dictionaries, pass history into `generate_response`, retrieve the latest user name, and implement `history` and `clear` commands. This task has not been started.
-4. Prioritise the remote infrastructure sprint: inspect and harden SSH server/account/file permissions, Windows Firewall and Tailnet access policies while preserving recovery access; confirm unattended reboot/key persistence conditions and power settings. SFTP and VS Code Remote SSH are now verified; proceed with native RDP on Windows Pro and a supported remote desktop solution for Windows Home, followed by P2P investigation, authorised subnet routing, exit node, mobile access and Wake-on-LAN feasibility.
+4. Wrap up the remaining infrastructure acceptance checks: sustained availability, explicit pre-login recovery and Agent persistence, Windows Firewall/Tailnet access restrictions, and mobile SSH/SFTP. Core cross-network remote development, remote desktop, power recovery and exit-node routing are functional; overseas Tailscale and remote desktop access are user-confirmed. Keep optional native RDP, P2P, Wake-on-LAN and authorised subnet routing as separate follow-up tasks. The core infrastructure milestone has been reached; resume the separate ML learning schedule.
 5. Begin foundational machine learning lessons.
 
 ## 7. Development Log
+
+### 2026-12-24 — Overseas Remote-Access Acceptance
+
+**User-confirmed:** During overseas travel, Tailscale connectivity and RustDesk remote desktop to the UK-based ML server both operated smoothly. This advances the project from a mobile-hotspot simulation to a real-world international remote-office workflow. Cross-border SSH, exit-node egress, throughput, latency and continuous uptime were not independently measured during this session.
+
+**Next action:** Retain the working infrastructure while travelling. Resume the remaining reliability and least-privilege checks when convenient, then return to the chatbot conversation-history lesson and ML fundamentals.
+
+### 2026-12-20 — Unattended Power Recovery, Remote Desktop & Cross-Network Acceptance
+
+**Power management:** Windows event logs showed system-idle sleep during three overnight interruptions, rather than an observed unexpected-shutdown event. The battery report showed AC during recorded active periods. Verified that the AC sleep, unattended sleep and hibernation timers were disabled and that lid closure takes no action on AC. Battery-side settings were left unchanged. Extended-idle and overnight reliability still require explicit acceptance.
+
+**Firmware recovery:** Located and enabled BIOS Instant Boot. A shutdown and external-power reconnection test successfully started the ML server and restored Tailscale and exit-node functionality. While off, the exit node did not forward traffic even though the client briefly displayed a green status indicator; fresh external IP checks confirmed traffic recovery after startup. This establishes power-attachment boot, not a guarantee of recovery from all outages.
+
+**Remote desktop:** Confirmed that the ML server has a Windows Home edition and cannot host native RDP. Installed RustDesk and tested direct IP remote desktop over Tailscale. RustDesk, Windows OpenSSH Server and Tailscale were verified as running with automatic startup. The client successfully reached the RustDesk listening service and controlled the server. Detailed pre-login recovery and effective allowlist/firewall scope remain to be verified.
+
+**Cross-network tests:** Used a mobile hotspot for the portable development laptop while the ML server remained on a separate wired network. Non-interactive SSH returned the expected remote hostname, the remote desktop TCP test succeeded via Tailscale, and actual RustDesk control was user-confirmed. Exit-node use on both mobile and laptop clients was verified by matching the server's public egress. The default Tailscale DISCO ping timed out during one test despite successful subsequent application traffic; the exact cause and transport path remain undetermined.
+
+**Known issue and deferred work:** The iPhone hotspot temporarily lost connectivity for a connected device while an exit node was in use; similar upstream reports exist ([#15352](https://github.com/tailscale/tailscale/issues/15352), [#13305](https://github.com/tailscale/tailscale/issues/13305)). Causality on these devices remains unconfirmed. Ethernet Wake-on-LAN feasibility was assessed, but the Windows wake-authorisation command failed and no physical wake test was completed. Subnet routing was deferred rather than advertising a shared accommodation network without authorisation. A Raspberry Pi can later serve as a dedicated management node.
+
+**Additional devices and identities:** Reviewed device enrolment, external-user invitations and the distinction between tailnet membership and registration of an individual node. An invited account's device was not yet visible in the intended tailnet; successful enrolment remains unverified.
+
+**Verification boundary:** Core remote access is functional. Long-term stability, explicit pre-login SSH/RustDesk and SSH Agent recovery, final access-control validation, mobile SSH and optional native RDP are not yet fully accepted. New records intentionally omit personal account details, network addresses, machine-specific identifiers and credentials.
 
 ### 2026-12-16 — ML Server Power Management & Mobile Tailnet Integration
 
